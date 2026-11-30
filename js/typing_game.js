@@ -82,6 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
             
             const typedText = e.target.value;
             typingTotalTyped = typedText.length;
+            if (typedText.length >= 10 && window.LearningProgress) window.LearningProgress.markActivity('typing');
             
             typingErrors = 0;
             for (let i = 0; i < typedText.length; i++) {

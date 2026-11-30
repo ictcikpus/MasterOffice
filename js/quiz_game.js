@@ -67,6 +67,7 @@ function startShortcutGame() {
                     if(feedbackEl) feedbackEl.innerHTML = '<span class="text-rose-500 animate-shake inline-block"><i class="fa-solid fa-xmark"></i> Salah!</span>';
                     setTimeout(() => { userKeysPressed = []; if(feedbackEl) feedbackEl.innerHTML = ""; }, 1000);
                 } else if (userKeysPressed.length === correctAnswer.length) {
+                    if (window.LearningProgress) window.LearningProgress.markActivity('shortcut');
                     shortcutScore += 10;
                     const scoreEl2 = document.getElementById('shortcut-score');
                     if(scoreEl2) scoreEl2.innerText = shortcutScore;
@@ -201,6 +202,7 @@ function loadQuizQuestion() {
 }
 
 function checkQuizMultiple(selected, correct) {
+    if (window.LearningProgress) window.LearningProgress.markActivity('quiz');
     const buttons = document.getElementById('quiz-options').querySelectorAll('button');
     buttons.forEach(btn => btn.disabled = true);
     const feedback = document.getElementById('quiz-feedback');
@@ -226,6 +228,7 @@ function checkQuizMultiple(selected, correct) {
 
 function checkQuizTyping() {
     const input = document.getElementById('quiz-input').value.trim().toLowerCase();
+    if (input && window.LearningProgress) window.LearningProgress.markActivity('quiz');
     const correct = quizData[currentQuizIndex].answer.toLowerCase();
     const feedback = document.getElementById('quiz-feedback');
     

@@ -4,6 +4,7 @@
 
 let allTasksForCert = [];
 let allSubmissionsForCert = {};
+let certificateSubmissionsLoaded = false;
 let isTeacherDashboard = false;
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -12,23 +13,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!isTeacherDashboard) {
         if (sessionStorage.getItem('is_student') === 'true') checkDailyStreak();
         loadAnnouncement();
-        
-        db.ref('tasks').on('value', snap => {
-            allTasksForCert = [];
-            snap.forEach(child => allTasksForCert.push({ id: child.key }));
-            if(document.getElementById('view-profil') && !document.getElementById('view-profil').classList.contains('hidden')) {
-                checkCertificateEligibility();
-            }
-        });
-
-        db.ref('submissions').on('value', snap => {
-            allSubmissionsForCert = snap.val() || {};
-            if(document.getElementById('view-profil') && !document.getElementById('view-profil').classList.contains('hidden')) {
-                checkCertificateEligibility();
-            }
-        });
     }
 });
+
+// Pakai data Firebase yang sudah dipantau tasks.js agar tidak mengunduh dua kali.
+window.setCertificateSources = function(tasks, submissions, submissionsLoaded) {
+    allTasksForCert = tasks.map(task => ({ id: task.id }));
+    allSubmissionsForCert = submissions;
+    certificateSubmissionsLoaded = submissionsLoaded;
+    const profileView = document.getElementById('view-profil');
+    if (profileView && !profileView.classList.contains('hidden')) checkCertificateEligibility();
+};
 
 // --- 1. SISTEM STREAK HARIAN ---
 function checkDailyStreak() {
@@ -103,6 +98,11 @@ function loadAnnouncement() {
 
 // --- 3. RENDER PROFIL & BADGES ---
 function renderProfile() {
+    if (typeof window.ensureSubmissionsListener === 'function') window.ensureSubmissionsListener();
+    if (window.LearningProgress) {
+        window.LearningProgress.flush();
+        window.LearningProgress.renderStatus();
+    }
     const name = localStorage.getItem("student_name") || "Siswa";
     const cls = localStorage.getItem("student_class") || "Kelas Umum";
     const score = parseInt(localStorage.getItem("student_score")) || 0;
@@ -150,10 +150,14 @@ function checkCertificateEligibility() {
     const certContainer = document.getElementById('certificate-container');
     if (!certContainer) return;
 
+    if (!certificateSubmissionsLoaded) {
+        certContainer.innerHTML = '<div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center text-sm text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Memuat data persyaratan sertifikat...</div>';
+        return;
+    }
+
     const name = localStorage.getItem("student_name");
     const cls = localStorage.getItem("student_class");
     const score = parseInt(localStorage.getItem("student_score")) || 0;
-    const streak = parseInt(localStorage.getItem('login_streak')) || 0;
 
     // Syarat 1: Semua Tugas Selesai
     let allTasksDone = true;
@@ -171,8 +175,13 @@ function checkCertificateEligibility() {
         allTasksDone = false; 
     }
 
-    // Syarat 2: Streak Minimal 3 Hari
-    const streakDone = streak >= 3;
+    // Syarat baru: 2 hari belajar aktif (minimal 5 menit per hari),
+    // total 60 menit aktif, dan telah mencoba ketiga arena latihan.
+    const learning = window.LearningProgress?.getStatus() || {
+        activeDays: 0, activeSeconds: 0,
+        flags: { shortcut: false, quiz: false, typing: false },
+        daysComplete: false, timeComplete: false, activitiesComplete: false
+    };
 
     // 🔥 FIX LOGIKA: Total Materi Dinamis mengikuti data_materi.js
     const totalMateri = materiData.length; 
@@ -185,7 +194,7 @@ function checkCertificateEligibility() {
     const sisaMateri = totalMateri - validCompleted.length;
 
     // Render UI
-    if (allTasksDone && streakDone && materiDone) {
+    if (allTasksDone && learning.daysComplete && learning.timeComplete && learning.activitiesComplete && materiDone) {
         const safeName = String(name).replace(/[&<>"']/g, char => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[char]));
@@ -193,7 +202,7 @@ function checkCertificateEligibility() {
             <div class="bg-gradient-to-r from-amber-100 to-amber-200 border border-amber-300 rounded-2xl p-6 text-center shadow-md">
                 <i class="fa-solid fa-award text-5xl text-amber-500 mb-3 animate-bounce"></i>
                 <h3 class="text-xl font-bold text-amber-800 mb-2">Luar Biasa, ${safeName}!</h3>
-                <p class="text-sm text-amber-700 mb-4">Anda telah menyelesaikan seluruh materi, tugas, dan aktif belajar. Sertifikat Anda sudah siap!</p>
+                <p class="text-sm text-amber-700 mb-4">Seluruh materi, tugas, arena latihan, dan persyaratan waktu belajar sudah terpenuhi. Sertifikat Anda siap dicetak!</p>
                 <button id="student-certificate-print" class="bg-amber-500 hover:bg-amber-600 text-white px-6 py-3 rounded-xl font-bold shadow-lg transition-all transform hover:scale-105">
                     <i class="fa-solid fa-print mr-2"></i> Cetak Sertifikat
                 </button>
@@ -206,7 +215,11 @@ function checkCertificateEligibility() {
         let reasons = [];
         if (!materiDone) reasons.push(`Baca ${sisaMateri} modul materi lagi (${validCompleted.length}/${totalMateri})`);
         if (!allTasksDone) reasons.push(`Selesaikan ${missingTasksCount} tugas yang belum dikumpulkan`);
-        if (!streakDone) reasons.push(`Aktif belajar minimal 3 hari (Streak Anda: ${streak})`);
+        if (!learning.daysComplete) reasons.push(`Belajar pada 2 hari berbeda, masing-masing minimal 5 menit (${learning.activeDays}/2 hari)`);
+        if (!learning.timeComplete) reasons.push(`Capai 60 menit waktu belajar aktif (${Math.floor(learning.activeSeconds / 60)}/60 menit)`);
+        if (!learning.flags.shortcut) reasons.push('Coba dan jawab minimal satu tantangan Shortcut Keyboard dengan benar');
+        if (!learning.flags.quiz) reasons.push('Jawab minimal satu soal Kuis Interaktif');
+        if (!learning.flags.typing) reasons.push('Coba Latihan Mengetik minimal 10 karakter');
         
         certContainer.innerHTML = `
             <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center opacity-70">

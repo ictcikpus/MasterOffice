@@ -289,6 +289,24 @@
                     </div>
                 </div>
             </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mb-5" id="learning-activity-dashboard">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                    <div>
+                        <h3 class="font-bold text-slate-800"><i class="fa-solid fa-stopwatch text-emerald-600 mr-2"></i>Waktu Belajar Aktif</h3>
+                        <p class="text-xs text-slate-500 mt-1">Waktu dihitung saat belajar dan berinteraksi, bukan saat tab ditinggalkan.</p>
+                    </div>
+                    <span id="learning-time-value" class="text-sm font-bold text-emerald-700">0 menit 00 detik / 60 menit</span>
+                </div>
+                <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="learning-time-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <p id="learning-days-value" class="text-xs text-slate-500 mt-3">0/2 hari (min. 5 menit/hari)</p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 border-t border-slate-100 pt-4">
+                    <div><p class="text-xs font-semibold text-slate-700">Shortcut Keyboard</p><span id="learning-activity-shortcut" class="text-xs text-slate-500">○ Belum dicoba</span></div>
+                    <div><p class="text-xs font-semibold text-slate-700">Kuis Interaktif</p><span id="learning-activity-quiz" class="text-xs text-slate-500">○ Belum dicoba</span></div>
+                    <div><p class="text-xs font-semibold text-slate-700">Latihan Mengetik</p><span id="learning-activity-typing" class="text-xs text-slate-500">○ Belum dicoba</span></div>
+                </div>
+            </div>
             <div id="certificate-container" class="mb-6"></div>
             <div class="mb-6 flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between text-sm text-slate-500 bg-white border border-slate-200 rounded-xl p-4">
                 <span>Progres tersimpan terpisah untuk tiap siswa di browser perangkat ini.</span>
@@ -363,8 +381,9 @@
                         <option value="X TKR 1">X TKR 1</option><option value="X TKR 2">X TKR 2</option><option value="X TKR 3">X TKR 3</option><option value="X TKR 4">X TKR 4</option>
                         <option value="X TP 1">X TP 1</option><option value="X TP 2">X TP 2</option><option value="X TP 3">X TP 3</option><option value="X TP 4">X TP 4</option>
                     </select>
-                    <input type="date" id="filter-date" onchange="renderTeacherTable()" class="flex-1 p-2 bg-white border border-slate-200 rounded-lg text-sm">
+                    <input type="date" id="filter-date" onchange="loadTeacherAttendance()" class="flex-1 p-2 bg-white border border-slate-200 rounded-lg text-sm" aria-label="Pilih tanggal absensi">
                 </div>
+                <p class="text-xs text-slate-500 mb-3">Awalnya ditampilkan kehadiran hari ini. Kosongkan tanggal untuk memuat seluruh riwayat absensi.</p>
                 <div class="overflow-x-auto" id="print-area">
                     <table class="w-full text-left border-collapse" id="teacher-attendance-table">
                         <thead>
@@ -376,6 +395,13 @@
                             <tr><td colspan="6" class="text-center p-4 text-slate-500">Memuat data...</td></tr>
                         </tbody>
                     </table>
+                </div>
+                <div class="flex flex-wrap gap-3 items-center justify-between mt-4" id="attendance-pagination">
+                    <span class="text-xs text-slate-500" id="attendance-page-info">0 data</span>
+                    <div class="flex gap-2">
+                        <button id="attendance-page-prev" onclick="changeTeacherAttendancePage(-1)" disabled class="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 disabled:opacity-40 hover:bg-slate-50">Sebelumnya</button>
+                        <button id="attendance-page-next" onclick="changeTeacherAttendancePage(1)" disabled class="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 disabled:opacity-40 hover:bg-slate-50">Berikutnya</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -512,15 +538,16 @@
     <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-database-compat.js"></script>
     <script src="js/firebase-config.js"></script>
     <script src="js/data_materi.js"></script>
-    <script src="js/student_progress.js"></script>
-    <script src="js/main.js"></script>
+    <script src="js/student_progress.js?v=20261130-activity1"></script>
+    <script src="js/learning_progress.js?v=20261130-activity1"></script>
+    <script src="js/main.js?v=20261130-perf1"></script>
     <script src="js/auth.js"></script>
-    <script src="js/attendance.js"></script>
+    <script src="js/attendance.js?v=20261130-perf1"></script>
     <script src="js/leaderboard.js"></script>
-    <script src="js/tasks.js"></script>
-    <script src="js/quiz_game.js"></script>
-    <script src="js/typing_game.js"></script>
-    <script src="js/dashboard_ext.js"></script>
+    <script src="js/tasks.js?v=20261130-perf1"></script>
+    <script src="js/quiz_game.js?v=20261130-activity1"></script>
+    <script src="js/typing_game.js?v=20261130-activity1"></script>
+    <script src="js/dashboard_ext.js?v=20261130-activity1"></script>
     <script src="js/certificate.js"></script> 
 </body>
 </html>

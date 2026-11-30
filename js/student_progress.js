@@ -6,14 +6,18 @@
     const PREFIX = 'masteroffice_student_v1:';
     const PROGRESS_KEYS = [
         'student_score', 'completed_materi', 'login_streak',
-        'last_login_date', 'last_attendance_date'
+        'last_login_date', 'last_attendance_date',
+        'learning_active_seconds', 'learning_active_days', 'learning_activity_flags'
     ];
     const DEFAULTS = {
         student_score: '0',
         completed_materi: '[]',
         login_streak: '0',
         last_login_date: '',
-        last_attendance_date: ''
+        last_attendance_date: '',
+        learning_active_seconds: '0',
+        learning_active_days: '{}',
+        learning_activity_flags: '{}'
     };
 
     const identityKey = (name, className) => PREFIX + encodeURIComponent(
@@ -64,6 +68,7 @@
 
         const previousName = localStorage.getItem('student_name');
         const previousClass = localStorage.getItem('student_class');
+        if (window.LearningProgress) window.LearningProgress.flush();
         if (previousName && previousClass) saveCurrent(); // Migrasi data versi lama terlebih dahulu.
 
         const record = readRecord(name, className) || {
@@ -78,6 +83,7 @@
         localStorage.setItem('student_name', name);
         localStorage.setItem('student_class', className);
         saveCurrent();
+        if (window.LearningProgress) window.LearningProgress.onProfileChanged();
     }
 
     function listProfiles() {
