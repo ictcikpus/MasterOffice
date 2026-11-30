@@ -64,6 +64,7 @@ function applyStudentUI() {
     if(dashName) dashName.innerText = name;
     if(mobName) mobName.innerText = name.split(' ')[0];
     
+    if (typeof checkDailyStreak === 'function') checkDailyStreak();
     updateDashboardStats(); // Panggil update statistik
     renderMateri();
     navigate('home');
@@ -74,11 +75,49 @@ function saveProfile() {
     const cls = document.getElementById('setup-class').value;
     if (!name || !cls) return alert("Harap isi nama dan pilih kelas!");
     
-    localStorage.setItem("student_name", name);
-    localStorage.setItem("student_class", cls);
+    try {
+        window.StudentProgress.switchTo(name, cls);
+    } catch (err) {
+        alert('Progres siswa belum dapat disimpan. Data sebelumnya tetap dipertahankan. ' + err.message);
+        return;
+    }
     
     document.getElementById('profile-modal').classList.add('hidden');
     applyStudentUI();
+    if (typeof initStudentAttendance === 'function') initStudentAttendance();
+    if (typeof renderSiswaTugas === 'function') renderSiswaTugas();
+}
+
+function openStudentSwitcher() {
+    const profileBox = document.getElementById('saved-student-profiles');
+    profileBox.replaceChildren();
+    const profiles = window.StudentProgress.listProfiles();
+    if (profiles.length) {
+        profileBox.classList.remove('hidden');
+        const title = document.createElement('p');
+        title.className = 'text-xs font-semibold text-slate-600 mb-2';
+        title.textContent = 'Pilih profil yang pernah digunakan di perangkat ini:';
+        profileBox.appendChild(title);
+        const list = document.createElement('div');
+        list.className = 'max-h-36 overflow-y-auto space-y-1';
+        profiles.forEach(profile => {
+            const button = document.createElement('button');
+            button.className = 'block w-full rounded-lg p-2 text-left text-sm bg-slate-50 hover:bg-emerald-50';
+            button.textContent = `${profile.name} — ${profile.className}`;
+            button.addEventListener('click', () => {
+                document.getElementById('setup-name').value = profile.name;
+                document.getElementById('setup-class').value = profile.className;
+                saveProfile();
+            });
+            list.appendChild(button);
+        });
+        profileBox.appendChild(list);
+    } else {
+        profileBox.classList.add('hidden');
+    }
+    document.getElementById('setup-name').value = '';
+    document.getElementById('setup-class').value = '';
+    document.getElementById('profile-modal').classList.remove('hidden');
 }
 
 // --- FUNGSI NAVIGASI ---
@@ -206,6 +245,7 @@ function loadSlide() {
         if (!completedMateri.includes(currentMateriId)) {
             completedMateri.push(currentMateriId);
             localStorage.setItem("completed_materi", JSON.stringify(completedMateri));
+            window.StudentProgress.saveCurrent();
             updateDashboardStats(); // Langsung update statistik di belakang layar
         }
     }
@@ -239,6 +279,7 @@ function changeSlide(direction) {
         if (!completedMateri.includes(currentMateriId)) {
             completedMateri.push(currentMateriId);
             localStorage.setItem("completed_materi", JSON.stringify(completedMateri));
+            window.StudentProgress.saveCurrent();
         }
         updateDashboardStats();
         

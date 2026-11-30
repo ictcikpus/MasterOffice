@@ -55,6 +55,7 @@
         <div class="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl text-center">
             <div class="w-20 h-20 bg-emerald-100 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl"><i class="fa-solid fa-user-graduate"></i></div>
             <h2 class="text-xl font-bold text-slate-800 mb-1">Lengkapi Profil</h2>
+            <div id="saved-student-profiles" class="hidden mt-4 text-left"></div>
             <div class="space-y-4 text-left mt-6">
                 <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Nama Lengkap</label>
@@ -289,6 +290,10 @@
                 </div>
             </div>
             <div id="certificate-container" class="mb-6"></div>
+            <div class="mb-6 flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between text-sm text-slate-500 bg-white border border-slate-200 rounded-xl p-4">
+                <span>Progres tersimpan terpisah untuk tiap siswa di browser perangkat ini.</span>
+                <button onclick="openStudentSwitcher()" class="shrink-0 px-4 py-2 rounded-lg bg-emerald-50 text-emerald-700 font-semibold hover:bg-emerald-100"><i class="fa-solid fa-users mr-1"></i> Ganti Siswa</button>
+            </div>
             <h3 class="font-bold text-slate-800 mb-4">Koleksi Lencana (Badges)</h3>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="badges-container"></div>
         </div>
@@ -507,6 +512,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-database-compat.js"></script>
     <script src="js/firebase-config.js"></script>
     <script src="js/data_materi.js"></script>
+    <script src="js/student_progress.js"></script>
     <script src="js/main.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/attendance.js"></script>

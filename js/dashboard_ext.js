@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
     isTeacherDashboard = sessionStorage.getItem('is_teacher') === 'true';
     
     if (!isTeacherDashboard) {
-        checkDailyStreak();
+        if (sessionStorage.getItem('is_student') === 'true') checkDailyStreak();
         loadAnnouncement();
         
         db.ref('tasks').on('value', snap => {
@@ -68,6 +68,7 @@ function checkDailyStreak() {
 
             setTimeout(() => { alert(`🔥 LUAR BIASA! Kamu sudah belajar ${streak} hari berturut-turut.\nBonus: +${bonus} Poin!`); }, 1000);
         }
+        if (window.StudentProgress) window.StudentProgress.saveCurrent();
     }
 }
 
@@ -185,16 +186,22 @@ function checkCertificateEligibility() {
 
     // Render UI
     if (allTasksDone && streakDone && materiDone) {
+        const safeName = String(name).replace(/[&<>"']/g, char => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[char]));
         certContainer.innerHTML = `
             <div class="bg-gradient-to-r from-amber-100 to-amber-200 border border-amber-300 rounded-2xl p-6 text-center shadow-md">
                 <i class="fa-solid fa-award text-5xl text-amber-500 mb-3 animate-bounce"></i>
-                <h3 class="text-xl font-bold text-amber-800 mb-2">Luar Biasa, ${name}!</h3>
+                <h3 class="text-xl font-bold text-amber-800 mb-2">Luar Biasa, ${safeName}!</h3>
                 <p class="text-sm text-amber-700 mb-4">Anda telah menyelesaikan seluruh materi, tugas, dan aktif belajar. Sertifikat Anda sudah siap!</p>
-                <button onclick="window.generateCertificate('${name}', '${cls}', ${score})" class="bg-amber-500 hover:bg-amber-600 text-white px-6 py-3 rounded-xl font-bold shadow-lg transition-all transform hover:scale-105">
+                <button id="student-certificate-print" class="bg-amber-500 hover:bg-amber-600 text-white px-6 py-3 rounded-xl font-bold shadow-lg transition-all transform hover:scale-105">
                     <i class="fa-solid fa-print mr-2"></i> Cetak Sertifikat
                 </button>
             </div>
         `;
+        certContainer.querySelector('#student-certificate-print').addEventListener('click', () => {
+            window.generateCertificate(name, cls, score);
+        });
     } else {
         let reasons = [];
         if (!materiDone) reasons.push(`Baca ${sisaMateri} modul materi lagi (${validCompleted.length}/${totalMateri})`);

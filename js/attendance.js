@@ -83,6 +83,7 @@ function initStudentAttendance() {
     checkRef.once('value').then((snapshot) => {
         if (snapshot.exists()) {
             localStorage.setItem('last_attendance_date', todayStrAttendance);
+            if (window.StudentProgress) window.StudentProgress.saveCurrent();
             stopCamera(); 
             
             formContainer.innerHTML = `
@@ -94,6 +95,7 @@ function initStudentAttendance() {
             `;
         } else {
             localStorage.removeItem('last_attendance_date');
+            if (window.StudentProgress) window.StudentProgress.saveCurrent();
             selfieTaken = false;
             
             formContainer.innerHTML = `

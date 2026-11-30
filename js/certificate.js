@@ -1,324 +1,282 @@
-// ==========================================
-// CERTIFICATE GENERATOR (A4 PORTRAIT PREMIUM)
-// ==========================================
-
-window.generateCertificate = function(name, className, score, date, isPreview = false) {
+// Sertifikat A4 portrait: satu halaman saat dicetak atau disimpan sebagai PDF.
+window.generateCertificate = function (name, className, score, date, isPreview = false) {
     const certWindow = window.open('', '_blank');
-    
-    const today = date || new Date().toLocaleDateString('id-ID', { 
-        year: 'numeric', month: 'long', day: 'numeric' 
+    if (!certWindow) {
+        alert('Izinkan pop-up untuk membuka sertifikat, lalu coba kembali.');
+        return;
+    }
+
+    const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
+    const studentName = String(name ?? '').trim() || 'Nama Siswa';
+    const studentClass = String(className ?? '').trim() || '-';
+    const finalScore = Number.isFinite(Number(score)) ? Math.max(0, Number(score)) : 0;
+    const today = date || new Date().toLocaleDateString('id-ID', {
+        day: 'numeric', month: 'long', year: 'numeric'
     });
+    const nameFontSize = studentName.length > 43 ? 24 : studentName.length > 28 ? 31 : 42;
 
-    // Data untuk QR Code verifikasi keaslian
-    const verificationData = `Master Office | Nama: ${name} | Kelas: ${className} | Skor: ${score} | Tanggal: ${today}`;
-    const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(verificationData)}`;
+    // QR berisi informasi sertifikat, bukan klaim verifikasi di server.
+    const information = `Master Office | Nama: ${studentName} | Kelas: ${studentClass} | Skor: ${finalScore} | Tanggal: ${today}`;
+    const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=170x170&data=' + encodeURIComponent(information);
+    const logoUrl = new URL('assets/logo-sekolah.png', document.baseURI).href;
 
-    const certHTML = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>Sertifikat Kelulusan - ${name}</title>
-            <style>
-                @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Poppins:wght@300;400;500;600&display=swap');
-                
-                /* Pengaturan Dasar & Reset */
-                * { box-sizing: border-box; margin: 0; padding: 0; }
-                
-                body { 
-                    font-family: 'Poppins', sans-serif; 
-                    background-color: #1e293b; 
-                    display: flex;
-                    justify-content: center;
-                    align-items: center;
-                    min-height: 100vh;
-                    padding: 20px;
-                }
-                
-                /* Pengaturan Ukuran A4 Portrait */
-                .certificate-page {
-                    background-color: #ffffff;
-                    width: 210mm;
-                    height: 297mm;
-                    position: relative;
-                    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-                    overflow: hidden;
-                    padding: 15px; /* Jarak dari tepi kertas */
-                }
-
-                /* Bingkai Emas Ganda (Elegan) */
-                .certificate-inner { 
-                    border: 3px solid #0f172a; /* Biru Dongker Tua */
-                    outline: 2px solid #d4af37; /* Emas */
-                    outline-offset: -8px; /* Jarak outline ke dalam */
-                    height: 100%;
-                    padding: 50px 40px;
-                    display: flex;
-                    flex-direction: column;
-                    justify-content: space-between;
-                    align-items: center;
-                    text-align: center;
-                    position: relative;
-                    background-image: 
-                        radial-gradient(circle at center, rgba(212, 175, 55, 0.05) 0%, transparent 70%),
-                        url('data:image/svg+xml;utf8,<svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M 0 0 L 100 0 L 100 100 L 0 100 Z" fill="none" stroke="%23f8fafc" stroke-width="2"/></svg>');
-                }
-
-                /* Ornamen Sudut (Opsional, mempermanis tampilan) */
-                .corner-ornament {
-                    position: absolute;
-                    width: 40px;
-                    height: 40px;
-                    border: 2px solid #d4af37;
-                }
-                .top-left { top: 15px; left: 15px; border-right: none; border-bottom: none; }
-                .top-right { top: 15px; right: 15px; border-left: none; border-bottom: none; }
-                .bottom-left { bottom: 15px; left: 15px; border-right: none; border-top: none; }
-                .bottom-right { bottom: 15px; right: 15px; border-left: none; border-top: none; }
-
-                /* Bagian Header */
-                .header {
-                    display: flex;
-                    flex-direction: column;
-                    align-items: center;
-                    width: 100%;
-                }
-                .logo {
-                    max-height: 90px;
-                    margin-bottom: 20px;
-                    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));
-                }
-                .title-main { 
-                    font-family: 'Playfair Display', serif;
-                    font-size: 3.5em; 
-                    font-weight: 800;
-                    color: #0f172a; 
-                    letter-spacing: 6px;
-                    line-height: 1.1;
-                    text-transform: uppercase;
-                }
-                .title-sub {
-                    font-size: 1.1em;
-                    color: #d4af37; /* Warna Emas */
-                    letter-spacing: 4px;
-                    text-transform: uppercase;
-                    font-weight: 600;
-                    margin-top: 10px;
-                    border-bottom: 1px solid #e2e8f0;
-                    padding-bottom: 15px;
-                    width: 60%;
-                }
-                
-                /* Bagian Konten Utama */
-                .content {
-                    width: 100%;
-                    margin: 30px 0;
-                }
-                .given-to {
-                    font-size: 1em;
-                    color: #64748b;
-                    margin-bottom: 15px;
-                    letter-spacing: 1px;
-                }
-                .name { 
-                    font-family: 'Playfair Display', serif;
-                    font-size: 3.8em; 
-                    font-weight: 700; 
-                    color: #0f172a; 
-                    margin-bottom: 10px;
-                    line-height: 1.2;
-                    border-bottom: 2px solid #d4af37;
-                    display: inline-block;
-                    padding: 0 30px 10px 30px;
-                }
-                .class-info {
-                    font-size: 1.2em;
-                    color: #334155;
-                    font-weight: 500;
-                    margin-bottom: 30px;
-                }
-                
-                .description {
-                    font-size: 1em;
-                    color: #475569;
-                    line-height: 1.8;
-                    max-width: 80%;
-                    margin: 0 auto 30px auto;
-                    text-align: justify;
-                    text-align-last: center;
-                }
-                
-                /* Skor Box */
-                .score-box { 
-                    display: inline-block;
-                    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-                    border: 1px solid #d4af37;
-                    padding: 10px 40px;
-                    border-radius: 50px;
-                    box-shadow: 0 4px 10px rgba(212, 175, 55, 0.2);
-                }
-                .score-label {
-                    display: block;
-                    font-size: 0.75em;
-                    text-transform: uppercase;
-                    letter-spacing: 2px;
-                    color: #b45309;
-                    font-weight: 600;
-                }
-                .score-value {
-                    font-family: 'Playfair Display', serif;
-                    font-size: 2em;
-                    font-weight: 700;
-                    color: #0f172a;
-                }
-                
-                /* Bagian Footer (QR & Tanda Tangan) */
-                .footer {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: flex-end;
-                    width: 100%;
-                    padding: 0 20px;
-                    margin-top: auto; /* Mendorong ke bawah */
-                }
-
-                /* QR Code */
-                .qr-section {
-                    text-align: center;
-                }
-                .qr-section img {
-                    width: 110px;
-                    height: 110px;
-                    border: 1px solid #cbd5e1;
-                    padding: 5px;
-                    border-radius: 8px;
-                    background: white;
-                }
-                .qr-text {
-                    font-size: 0.7em;
-                    color: #94a3b8;
-                    margin-top: 8px;
-                    max-width: 120px;
-                    line-height: 1.2;
-                }
-
-                /* Tanda Tangan */
-                .signature-section {
-                    text-align: center;
-                    display: flex;
-                    flex-direction: column;
-                    align-items: center;
-                }
-                .location-date {
-                    font-size: 1em;
-                    color: #475569;
-                    margin-bottom: 5px;
-                }
-                .role {
-                    font-size: 1em;
-                    color: #475569;
-                    margin-bottom: 70px; /* Jarak untuk tanda tangan basah */
-                }
-                .signature-name {
-                    font-family: 'Playfair Display', serif;
-                    font-size: 1.4em;
-                    font-weight: 700;
-                    color: #0f172a;
-                    text-decoration: underline;
-                    text-decoration-color: #d4af37;
-                    text-underline-offset: 4px;
-                }
-                .nip {
-                    font-size: 0.9em;
-                    color: #64748b;
-                    margin-top: 5px;
-                }
-
-                /* Media Print */
-                @media print {
-                    body { 
-                        background-color: #ffffff; 
-                        padding: 0; 
-                        margin: 0;
-                        -webkit-print-color-adjust: exact !important;
-                        print-color-adjust: exact !important;
-                    }
-                    .certificate-page { 
-                        box-shadow: none; 
-                        width: 100%; 
-                        height: 100vh;
-                        page-break-after: avoid;
-                    }
-                }
-            </style>
-        </head>
-        <body>
-            <!-- Ukuran A4 Portrait -->
-            <div class="certificate-page">
-                <div class="certificate-inner">
-                    <!-- Ornamen Sudut -->
-                    <div class="corner-ornament top-left"></div>
-                    <div class="corner-ornament top-right"></div>
-                    <div class="corner-ornament bottom-left"></div>
-                    <div class="corner-ornament bottom-right"></div>
-
-                    <!-- HEADER -->
-                    <div class="header">
-                        <img src="https://www.smkn1cikarangpusat.sch.id/upload/picture/721842logo1000pxl.png" class="logo" alt="Logo SMKN 1 Cikarang Pusat">
-                        <div class="title-main">SERTIFIKAT</div>
-                        <div class="title-sub">Kelulusan Modul Master Office</div>
-                    </div>
-                    
-                    <!-- CONTENT -->
-                    <div class="content">
-                        <p class="given-to">Diberikan dengan bangga kepada:</p>
-                        <div class="name">${name}</div>
-                        <p class="class-info">Kelas: ${className}</p>
-                        
-                        <p class="description">
-                            Sebagai penghargaan atas dedikasi, ketekunan, dan keberhasilannya dalam menyelesaikan seluruh modul pembelajaran Microsoft Office & Google Workspace serta menyelesaikan semua tugas praktik dengan hasil yang memuaskan.
-                        </p>
-                        
-                        <div class="score-box">
-                            <span class="score-label">Skor Akhir Kelulusan</span>
-                            <span class="score-value">${score} Poin</span>
-                        </div>
-                    </div>
-                    
-                    <!-- FOOTER (QR & TANDA TANGAN) -->
-                    <div class="footer">
-                        <!-- QR Code Kiri -->
-                        <div class="qr-section">
-                            <img src="${qrCodeUrl}" alt="QR Verifikasi" crossorigin="anonymous">
-                            <div class="qr-text">Pindai untuk verifikasi keaslian</div>
-                        </div>
-
-                        <!-- Tanda Tangan Kanan -->
-                        <div class="signature-section">
-                            <p class="location-date">Bekasi, ${today}</p>
-                            <p class="role">Guru Pengajar,</p>
-                            <p class="signature-name">Otib Subagja, S.Kom</p>
-                            <p class="nip">NIP. 199302102025211112</p>
-                        </div>
-                    </div>
+    const certHTML = `<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sertifikat Master Office - ${escapeHTML(studentName)}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        @page { size: A4 portrait; margin: 0; }
+        * { box-sizing: border-box; }
+        html { margin: 0; padding: 0; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            padding: 24px 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            background: #e2e8f0;
+            font-family: Poppins, Arial, sans-serif;
+            color: #162a42;
+        }
+        .toolbar {
+            width: min(100%, 210mm);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: #fff;
+            border-radius: 10px;
+            padding: 12px 16px;
+            box-shadow: 0 2px 12px #0f172a15;
+            font-size: 12px;
+        }
+        .toolbar button {
+            flex-shrink: 0;
+            background: #0f3d67;
+            color: #fff;
+            border: 0;
+            border-radius: 7px;
+            padding: 10px 17px;
+            font: 600 12px Poppins, Arial, sans-serif;
+            cursor: pointer;
+        }
+        .certificate-page {
+            width: 210mm;
+            height: 296mm; /* Sisakan toleransi 1 mm untuk pembulatan mesin cetak. */
+            flex-shrink: 0;
+            padding: 9mm;
+            background: #fff;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 14px 44px #0f172a30;
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+        }
+        .certificate-page::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(ellipse at 50% 48%, #f8efd61a 0, transparent 65%),
+                linear-gradient(135deg, #d8ab4e 0, transparent 22%, transparent 78%, #d8ab4e 100%);
+            opacity: .2;
+            pointer-events: none;
+        }
+        .certificate-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border: 2.5px solid #183653;
+            outline: 1px solid #bb9244;
+            outline-offset: -8px;
+            padding: 12mm 11mm 10mm;
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr) auto;
+            text-align: center;
+        }
+        .ornament { position: absolute; width: 18mm; height: 18mm; pointer-events: none; }
+        .ornament.tl { top: 4mm; left: 4mm; border-top: 2px solid #bd9145; border-left: 2px solid #bd9145; }
+        .ornament.tr { top: 4mm; right: 4mm; border-top: 2px solid #bd9145; border-right: 2px solid #bd9145; }
+        .ornament.bl { bottom: 4mm; left: 4mm; border-bottom: 2px solid #bd9145; border-left: 2px solid #bd9145; }
+        .ornament.br { bottom: 4mm; right: 4mm; border-bottom: 2px solid #bd9145; border-right: 2px solid #bd9145; }
+        .school-logo {
+            display: block;
+            height: 26mm;
+            width: 26mm;
+            object-fit: contain;
+            margin: 0 auto 3mm;
+        }
+        .school-name { font-size: 10px; font-weight: 700; letter-spacing: 2.4px; color: #1e4265; }
+        .rule { height: 2px; width: 32mm; background: #bb9244; margin: 4mm auto; }
+        .cert-title {
+            font: 800 43px/1.15 'Playfair Display', Georgia, serif;
+            letter-spacing: 4px;
+            margin: 0;
+            color: #162d48;
+        }
+        .cert-subtitle {
+            font-size: 11px;
+            letter-spacing: 2.5px;
+            text-transform: uppercase;
+            color: #a67a2f;
+            font-weight: 700;
+            margin-top: 3mm;
+        }
+        .cert-content {
+            min-height: 0;
+            align-self: center;
+            width: 100%;
+            padding: 6mm 0;
+        }
+        .given-to { color: #64748b; font-size: 12px; letter-spacing: .4px; margin: 0 0 5mm; }
+        .student-name {
+            max-width: 100%;
+            font: 700 ${nameFontSize}px/1.22 'Playfair Display', Georgia, serif;
+            color: #172f49;
+            overflow-wrap: anywhere;
+            margin: 0 auto 3mm;
+            padding: 0 0 3mm;
+            border-bottom: 2px solid #c7a15b;
+        }
+        .student-class { color: #3b526b; font-size: 14px; font-weight: 600; margin: 0 0 7mm; }
+        .description {
+            max-width: 147mm;
+            margin: 0 auto;
+            color: #546579;
+            font-size: 11.5px;
+            line-height: 1.85;
+        }
+        .score-box {
+            display: inline-block;
+            margin-top: 8mm;
+            padding: 3mm 11mm;
+            background: #fff6df;
+            border: 1px solid #c5a264;
+            border-radius: 40px;
+        }
+        .score-label { display: block; text-transform: uppercase; font-size: 9px; letter-spacing: 1.4px; font-weight: 700; color: #a4772c; }
+        .score-value { font: 700 23px/1.35 'Playfair Display', Georgia, serif; color: #17334f; }
+        .certificate-footer {
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            align-items: end;
+            gap: 7mm;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 5mm;
+        }
+        .qr-section { text-align: left; align-self: end; }
+        .qr-section img { display: block; width: 24mm; height: 24mm; border: 1px solid #ddd; padding: 1mm; background: #fff; }
+        .qr-caption { font-size: 9px; line-height: 1.4; color: #64748b; margin: 2mm 0 0; }
+        .signature { text-align: center; }
+        .signature-date { color: #475569; font-size: 11px; margin: 0 0 1mm; }
+        .signature-role { font-size: 11px; margin: 0; color: #475569; }
+        .signature-space { height: 16mm; }
+        .signature-name { font: 700 15px 'Playfair Display', Georgia, serif; text-decoration: underline; text-underline-offset: 4px; margin: 0; }
+        .nip { font-size: 9px; margin: 2mm 0 0; color: #64748b; }
+        @media screen and (max-width: 820px) {
+            body { align-items: flex-start; overflow-x: auto; }
+            .toolbar { min-width: 210mm; }
+        }
+        @media print {
+            html, body {
+                width: 210mm;
+                height: 297mm;
+                min-height: 0;
+                margin: 0;
+                padding: 0;
+                display: block;
+                background: #fff;
+                overflow: hidden;
+            }
+            .toolbar { display: none !important; }
+            .certificate-page {
+                width: 210mm;
+                height: 296mm;
+                margin: 0;
+                padding: 9mm;
+                box-shadow: none;
+                break-before: avoid;
+                break-after: avoid;
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <span>Format A4 (potret) — 1 halaman. Untuk PDF, pilih <strong>Simpan sebagai PDF</strong>.</span>
+        <button type="button" onclick="window.print()">Cetak / Simpan PDF</button>
+    </div>
+    <div class="certificate-page">
+        <div class="certificate-inner">
+            <span class="ornament tl"></span><span class="ornament tr"></span>
+            <span class="ornament bl"></span><span class="ornament br"></span>
+            <header>
+                <img class="school-logo" src="${escapeHTML(logoUrl)}" alt="Logo sekolah">
+                <div class="school-name">SMKN 1 CIKARANG PUSAT</div>
+                <div class="rule"></div>
+                <h1 class="cert-title">SERTIFIKAT</h1>
+                <div class="cert-subtitle">Kelulusan Modul Master Office</div>
+            </header>
+            <main class="cert-content">
+                <p class="given-to">Diberikan dengan bangga kepada</p>
+                <div class="student-name">${escapeHTML(studentName)}</div>
+                <p class="student-class">Kelas ${escapeHTML(studentClass)}</p>
+                <p class="description">Sebagai penghargaan atas dedikasi dan keberhasilan dalam menyelesaikan modul pembelajaran Microsoft Office &amp; Google Workspace serta tugas praktik yang ditetapkan.</p>
+                <div class="score-box">
+                    <span class="score-label">Total Poin Pembelajaran</span>
+                    <span class="score-value">${escapeHTML(finalScore)} Poin</span>
                 </div>
-            </div>
+            </main>
+            <footer class="certificate-footer">
+                <div class="qr-section">
+                    <img src="${escapeHTML(qrUrl)}" alt="QR informasi sertifikat">
+                    <p class="qr-caption">Pindai untuk melihat informasi sertifikat</p>
+                </div>
+                <div class="signature">
+                    <p class="signature-date">Bekasi, ${escapeHTML(today)}</p>
+                    <p class="signature-role">Guru Pengajar,</p>
+                    <div class="signature-space"></div>
+                    <p class="signature-name">Otib Subagja, S.Kom.</p>
+                    <p class="nip">NIP. 199302102025211112</p>
+                </div>
+            </footer>
+        </div>
+    </div>
+    <script>
+        window.addEventListener('load', function () {
+            if (!${JSON.stringify(!isPreview)}) return;
+            var images = Array.from(document.images).map(function (img) {
+                return img.complete ? Promise.resolve() : new Promise(function (resolve) {
+                    img.addEventListener('load', resolve, { once: true });
+                    img.addEventListener('error', resolve, { once: true });
+                });
+            });
+            var ready = Promise.all([document.fonts ? document.fonts.ready : Promise.resolve()].concat(images));
+            Promise.race([ready, new Promise(function (resolve) { setTimeout(resolve, 4500); })])
+                .then(function () { setTimeout(function () { window.print(); }, 180); });
+        });
+    <\/script>
+</body>
+</html>`;
 
-            <script>
-                window.onload = function() { 
-                    if (!${isPreview}) {
-                        window.print(); 
-                    }
-                }
-            </script>
-        </body>
-        </html>
-    `;
-
+    certWindow.document.open();
     certWindow.document.write(certHTML);
     certWindow.document.close();
 };
 
-// Fungsi Tambahan untuk Preview dari Guru
-window.previewCertificate = function() {
-    window.generateCertificate('Nama Siswa (Contoh)', 'Kelas (Contoh)', 1500, new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' }), true);
+window.previewCertificate = function () {
+    window.generateCertificate(
+        'Nama Siswa (Contoh)', 'X TEI 1', 1500,
+        new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+        true
+    );
 };

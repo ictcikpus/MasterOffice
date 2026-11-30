@@ -273,6 +273,7 @@ function addGlobalScore(points) {
     let currentScore = parseInt(localStorage.getItem("student_score")) || 0;
     let newScore = currentScore + points;
     localStorage.setItem("student_score", newScore);
+    if (window.StudentProgress) window.StudentProgress.saveCurrent();
     
     const dashScore = document.getElementById('dash-score');
     if(dashScore) dashScore.innerText = newScore;

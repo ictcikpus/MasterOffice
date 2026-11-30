@@ -2,17 +2,16 @@
 // LEADERBOARD LOGIC (Firebase Realtime Database)
 // ==========================================
 
-let userId = localStorage.getItem("office_player_id");
-if (!userId) {
-    userId = "player_" + Math.random().toString(36).substr(2, 9);
-    localStorage.setItem("office_player_id", userId);
-}
+// Identitas per profil siswa, diperbarui saat akun siswa berganti.
+const currentPlayerId = () => localStorage.getItem('office_player_id');
 
 window.syncScoreToDatabase = function(name, className, newScore) {
     if (newScore === 0) return; 
     const finalClass = className || "Kelas Umum";
 
-    db.ref('leaderboard/' + userId).set({
+    const playerId = currentPlayerId();
+    if (!playerId) return;
+    db.ref('leaderboard/' + playerId).set({
         name: name,
         class: finalClass, 
         score: newScore,
@@ -48,7 +47,7 @@ leaderboardRef.on('value', (snapshot) => {
         let html = "";
         players.forEach((player, index) => {
             const rank = index + 1;
-            const isCurrentUser = player.id === userId;
+            const isCurrentUser = player.id === currentPlayerId();
             const playerClass = player.class || "Kelas Umum"; 
 
             let rankBadge = `<span class="w-8 h-8 flex-shrink-0 flex items-center justify-center font-bold text-sm text-slate-500 bg-slate-100 rounded-lg">${rank}</span>`;
