@@ -7,7 +7,8 @@
     const PROGRESS_KEYS = [
         'student_score', 'completed_materi', 'login_streak',
         'last_login_date', 'last_attendance_date',
-        'learning_active_seconds', 'learning_active_days', 'learning_activity_flags'
+        'learning_active_seconds', 'learning_active_days', 'learning_activity_flags',
+        'certificate_award_v1'
     ];
     const DEFAULTS = {
         student_score: '0',
@@ -17,7 +18,8 @@
         last_attendance_date: '',
         learning_active_seconds: '0',
         learning_active_days: '{}',
-        learning_activity_flags: '{}'
+        learning_activity_flags: '{}',
+        certificate_award_v1: ''
     };
 
     const identityKey = (name, className) => PREFIX + encodeURIComponent(
@@ -59,6 +61,7 @@
         // Simpan satu snapshot utuh: tidak menghapus data siswa lain.
         localStorage.setItem(identityKey(name, className), JSON.stringify(record));
         localStorage.setItem('office_player_id', playerId);
+        if (typeof window.updateDashboardStats === 'function') window.updateDashboardStats();
     }
 
     function switchTo(name, className) {

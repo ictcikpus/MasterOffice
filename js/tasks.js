@@ -10,6 +10,15 @@ let allSubmissionsData = {};
 let currentSelectedTaskId = null; 
 let currentViewingTaskId = null; 
 let currentEditTaskId = null;
+let submissionsListenerStarted = false;
+let submissionsLoaded = false;
+let tasksLoaded = false;
+let taskLoadError = '';
+let submissionLoadError = '';
+let submissionsTimeout = null;
+const CERT_DATA_TIMEOUT_MS = 12000;
+let taskRenderScheduled = false;
+let submissionCountsByTask = Object.create(null);
 
 const todayStrTasks = new Date().toISOString().split('T')[0];
 
@@ -76,7 +85,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
 function listenToFirebaseData() {
     console.log("⏳ Menarik data Tugas...");
-    db.ref('tasks').on('value', snap => {
+    const taskTimeout = setTimeout(() => {
+        if (!tasksLoaded) {
+            taskLoadError = 'Data daftar tugas belum diterima. Periksa koneksi dan coba lagi.';
+            updateCertificateSources();
+        }
+    }, CERT_DATA_TIMEOUT_MS);
+    function onTasksValue(snap) {
+        clearTimeout(taskTimeout);
+        tasksLoaded = true;
+        taskLoadError = '';
         allTasks = [];
         snap.forEach(child => {
             allTasks.push({ id: child.key, ...child.val() });
@@ -91,17 +109,104 @@ function listenToFirebaseData() {
         } catch (e) {}
 
         forceRender();
-    }, error => console.error("❌ Error Firebase Tasks:", error));
+    }
+    function onTasksError(error) {
+        clearTimeout(taskTimeout);
+        taskLoadError = 'Gagal membaca daftar tugas dari Firebase. Periksa izin akses atau koneksi.';
+        console.error('❌ Error Firebase Tasks:', error);
+        updateCertificateSources();
+    }
+    db.ref('tasks').on('value', onTasksValue, onTasksError);
+    window.retryMasterOfficeTaskData = function() {
+        if (tasksLoaded) return Promise.resolve();
+        taskLoadError = '';
+        updateCertificateSources();
+        return db.ref('tasks').once('value').then(onTasksValue).catch(onTasksError);
+    };
 
-    db.ref('submissions').on('value', snap => {
+}
+
+function handleSubmissionsSnapshot(snap) {
+        clearTimeout(submissionsTimeout);
+        submissionLoadError = '';
         allSubmissionsData = snap.val() || {};
-        forceRender(); 
-    });
+        submissionsLoaded = true;
+        submissionCountsByTask = Object.create(null);
+        // Hitung satu kali saat data berubah, bukan setiap kartu tugas dirender.
+        Object.values(allSubmissionsData).forEach(classSubmissions => {
+            Object.values(classSubmissions || {}).forEach(studentSubmissions => {
+                Object.keys(studentSubmissions || {}).forEach(taskId => {
+                    if (studentSubmissions[taskId]) {
+                        submissionCountsByTask[taskId] = (submissionCountsByTask[taskId] || 0) + 1;
+                    }
+                });
+            });
+        });
+        forceRender();
+}
+
+function handleSubmissionsError(error) {
+    clearTimeout(submissionsTimeout);
+    submissionLoadError = 'Gagal membaca pengumpulan tugas dari Firebase. Periksa izin akses atau koneksi.';
+    console.error('Gagal memuat pengumpulan tugas:', error);
+    updateCertificateSources();
+}
+
+function watchSubmissionTimeout() {
+    clearTimeout(submissionsTimeout);
+    submissionsTimeout = setTimeout(() => {
+        if (!submissionsLoaded) {
+            submissionLoadError = 'Data pengumpulan belum diterima. Periksa koneksi lalu coba lagi.';
+            updateCertificateSources();
+        }
+    }, CERT_DATA_TIMEOUT_MS);
+}
+
+window.ensureSubmissionsListener = function(retry = false) {
+    if (submissionsLoaded && !submissionLoadError) return;
+    if (submissionsListenerStarted) {
+        if (!retry) return;
+        submissionLoadError = '';
+        updateCertificateSources();
+        watchSubmissionTimeout();
+        db.ref('submissions').once('value').then(handleSubmissionsSnapshot).catch(handleSubmissionsError);
+        return;
+    }
+    submissionsListenerStarted = true;
+    submissionLoadError = '';
+    updateCertificateSources();
+    watchSubmissionTimeout();
+    try {
+        db.ref('submissions').on('value', handleSubmissionsSnapshot, error => {
+            submissionsListenerStarted = false;
+            handleSubmissionsError(error);
+        });
+    } catch (error) {
+        submissionsListenerStarted = false;
+        handleSubmissionsError(error);
+    }
+};
+
+function updateCertificateSources() {
+    if (typeof window.setCertificateSources === 'function') {
+        window.setCertificateSources(allTasks, allSubmissionsData, submissionsLoaded, {
+            tasksLoaded,
+            error: taskLoadError || submissionLoadError
+        });
+    }
 }
 
 function forceRender() {
-    if (document.getElementById('guru-tugas-list')) window.renderGuruTugasList();
-    if (document.getElementById('siswa-tugas-list')) renderSiswaTugas();
+    updateCertificateSources();
+    if (taskRenderScheduled) return;
+    taskRenderScheduled = true;
+    requestAnimationFrame(() => {
+        taskRenderScheduled = false;
+        const teacherView = document.getElementById('view-guru-tugas');
+        const studentView = document.getElementById('view-tugas');
+        if (teacherView && !teacherView.classList.contains('hidden')) window.renderGuruTugasList();
+        if (studentView && !studentView.classList.contains('hidden')) renderSiswaTugas();
+    });
 }
 
 // ==========================================
@@ -111,8 +216,6 @@ window.renderGuruTugasList = function() {
     const container = document.getElementById('guru-tugas-list');
     if(!container) return;
     
-    container.innerHTML = '';
-
     if (allTasks.length === 0) {
         container.innerHTML = `<div class="col-span-full p-8 text-center bg-rose-50 text-rose-600 border border-rose-200 rounded-lg">
             <i class="fa-solid fa-triangle-exclamation text-3xl mb-3 block"></i>
@@ -131,14 +234,7 @@ window.renderGuruTugasList = function() {
             let desc = cleanText(t.desc || "");
             if(desc.length > 100) desc = desc.substring(0, 100) + "...";
 
-            let submittedCount = 0;
-            for (const cls in allSubmissionsData) {
-                for (const name in allSubmissionsData[cls]) {
-                    if (allSubmissionsData[cls][name] && allSubmissionsData[cls][name][taskId]) {
-                        submittedCount++;
-                    }
-                }
-            }
+            const submittedCount = submissionCountsByTask[taskId] || 0;
 
             let cardHTML = `
                 <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between relative">
@@ -151,7 +247,7 @@ window.renderGuruTugasList = function() {
                     </div>
                     <div class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
                         <div class="text-sm font-bold text-emerald-600">
-                            <i class="fa-solid fa-users mr-1"></i> ${submittedCount} Kumpul
+                            <i class="fa-solid fa-users mr-1"></i> ${submissionsLoaded ? `${submittedCount} Kumpul` : 'Memuat pengumpulan...'}
                         </div>
                         <div class="flex gap-2">
                             <button data-id="${taskId}" class="btn-edit-guru bg-amber-100 text-amber-600 hover:bg-amber-500 hover:text-white p-2 rounded-lg transition" title="Edit"><i class="fa-solid fa-pen"></i></button>
@@ -178,6 +274,11 @@ window.renderGuruTugasList = function() {
 function renderSiswaTugas() {
     const container = document.getElementById('siswa-tugas-list');
     if(!container) return;
+
+    if (!submissionsLoaded) {
+        container.innerHTML = '<div class="rounded-xl bg-white p-6 text-center text-sm text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Memuat status pengumpulan tugas...</div>';
+        return;
+    }
     
     const studentName = localStorage.getItem("student_name");
     const studentClass = localStorage.getItem("student_class");
@@ -253,7 +354,13 @@ function renderSiswaTugas() {
 // ==========================================
 // 4. FUNGSI LAINNYA (Modal, Edit, Hapus, Kumpul)
 // ==========================================
-window.initTeacherTasks = function() { forceRender(); };
+window.initTeacherTasks = function() {
+    const view = document.getElementById('view-guru-tugas');
+    if (view && !view.classList.contains('hidden')) {
+        window.ensureSubmissionsListener();
+        forceRender();
+    }
+};
 
 window.openBuatTugasModal = function() {
     currentEditTaskId = null;
@@ -323,15 +430,13 @@ window.openLihatPengumpulan = function(taskId, title) {
 window.renderModalPengumpulan = function() {
     const filterKelas = document.getElementById('filter-kelas-modal').value;
     const tbody = document.getElementById('daftar-pengumpulan');
-    tbody.innerHTML = '';
-    let found = false;
+    const rows = [];
     for (const cls in allSubmissionsData) {
         if (filterKelas !== 'all' && filterKelas !== cls) continue;
         for (const name in allSubmissionsData[cls]) {
             if (allSubmissionsData[cls][name] && allSubmissionsData[cls][name][currentViewingTaskId]) {
                 const sub = allSubmissionsData[cls][name][currentViewingTaskId];
-                found = true;
-                tbody.innerHTML += `
+                rows.push(`
                     <tr class="hover:bg-slate-50 transition-colors">
                         <td class="p-3 font-medium text-slate-700">${name}</td>
                         <td class="p-3 text-sky-600 font-bold">${cls}</td>
@@ -339,11 +444,11 @@ window.renderModalPengumpulan = function() {
                             <a href="${sub.link}" target="_blank" class="inline-block bg-emerald-100 text-emerald-700 hover:bg-emerald-600 hover:text-white px-3 py-1 rounded text-xs font-bold transition">Buka</a>
                         </td>
                     </tr>
-                `;
+                `);
             }
         }
     }
-    if (!found) tbody.innerHTML = `<tr><td colspan="3" class="p-6 text-center text-slate-500">Belum ada siswa yang mengumpulkan.</td></tr>`;
+    tbody.innerHTML = rows.join('') || `<tr><td colspan="3" class="p-6 text-center text-slate-500">Belum ada siswa yang mengumpulkan.</td></tr>`;
 };
 
 window.openKumpulTugasModal = function(taskId, title, existingLink = '') {

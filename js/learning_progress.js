@@ -3,8 +3,7 @@
 (function () {
     'use strict';
 
-    const TARGET_SECONDS = 60 * 60;
-    const REQUIRED_DAYS = 2;
+    const TARGET_SECONDS = 3 * 60 * 60;
     const MIN_SECONDS_PER_DAY = 5 * 60;
     const IDLE_LIMIT_MS = 60 * 1000;
     const SAVE_INTERVAL_MS = 15 * 1000;
@@ -63,10 +62,10 @@
                 typing: flags.typing === true
             },
             targetSeconds: TARGET_SECONDS,
-            requiredDays: REQUIRED_DAYS,
+            requiredDays: 0,
             minSecondsPerDay: MIN_SECONDS_PER_DAY,
             timeComplete: activeSeconds >= TARGET_SECONDS,
-            daysComplete: activeDays >= REQUIRED_DAYS,
+            daysComplete: true, // Riwayat hari tetap dicatat, bukan syarat sertifikat baru.
             activitiesComplete: ACTIVITY_NAMES.every(name => flags[name] === true)
         };
     }
@@ -79,10 +78,10 @@
         if (timeValue) {
             const minutes = Math.floor(status.activeSeconds / 60);
             const seconds = Math.floor(status.activeSeconds % 60);
-            timeValue.textContent = `${minutes} menit ${String(seconds).padStart(2, '0')} detik / 60 menit`;
+            timeValue.textContent = `${minutes} menit ${String(seconds).padStart(2, '0')} detik / 180 menit`;
         }
         if (timeBar) timeBar.style.width = `${Math.min(100, (status.activeSeconds / TARGET_SECONDS) * 100)}%`;
-        if (dayValue) dayValue.textContent = `${Math.min(status.activeDays, REQUIRED_DAYS)}/${REQUIRED_DAYS} hari (min. 5 menit/hari)`;
+        if (dayValue) dayValue.textContent = `Riwayat: ${status.activeDays} hari belajar aktif (tersimpan)`;
         ACTIVITY_NAMES.forEach(name => {
             const element = document.getElementById(`learning-activity-${name}`);
             if (!element) return;

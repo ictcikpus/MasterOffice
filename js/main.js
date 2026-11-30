@@ -14,9 +14,14 @@ function updateDashboardStats() {
     const streak = parseInt(localStorage.getItem("login_streak")) || 0;
     
     // 🔥 BACA DATA MATERI YANG BARU
-    const completedMateri = JSON.parse(localStorage.getItem("completed_materi")) || [];
-    // Filter agar hanya menghitung ID materi yang valid
-    const validCompleted = completedMateri.filter(id => typeof materiData !== 'undefined' && materiData.some(m => m.id === id));
+    let completedMateri = [];
+    try {
+        const saved = JSON.parse(localStorage.getItem('completed_materi') || '[]');
+        if (Array.isArray(saved)) completedMateri = saved;
+    } catch (error) { console.warn('Progres modul pada dashboard tidak dapat dibaca:', error); }
+    // Jumlah modul di dashboard harus sama dengan perhitungan sertifikat.
+    const validCompleted = [...new Set(completedMateri)].filter(id =>
+        typeof materiData !== 'undefined' && materiData.some(m => m.id === id));
     
     const totalMateri = (typeof materiData !== 'undefined') ? materiData.length : 6;
 
@@ -24,6 +29,23 @@ function updateDashboardStats() {
     if(document.getElementById('dash-streak')) document.getElementById('dash-streak').innerText = `🔥 ${streak}`;
     if(document.getElementById('dash-levels')) {
         document.getElementById('dash-levels').innerText = `${validCompleted.length}/${totalMateri}`;
+    }
+
+    const learning = window.LearningProgress?.getStatus();
+    const timeEl = document.getElementById('dash-learning-time');
+    const arenaEl = document.getElementById('dash-arena-progress');
+    if (timeEl && learning) timeEl.textContent = `${Math.floor(learning.activeSeconds / 60)} / 180 menit`;
+    if (arenaEl && learning) arenaEl.textContent = `${Object.values(learning.flags).filter(Boolean).length} / 3`;
+
+    const certStatus = typeof window.getCertificateStatus === 'function' ? window.getCertificateStatus() : null;
+    const taskEl = document.getElementById('dash-task-progress');
+    const certEl = document.getElementById('dash-certificate-state');
+    if (taskEl && certStatus) {
+        taskEl.textContent = certStatus.remoteReady ? `${certStatus.tasksCompleted} / ${certStatus.tasksTotal}` : 'Belum diperiksa';
+    }
+    if (certEl && certStatus) {
+        certEl.textContent = certStatus.eligible ? 'Siap dicetak' :
+            certStatus.error ? 'Gangguan data' : certStatus.ready ? 'Dalam proses' : 'Belum diperiksa';
     }
 }
 
@@ -145,11 +167,16 @@ function navigate(viewId) {
     // 🔥 JIKA KEMBALI KE HOME, UPDATE STATISTIK
     if (viewId === 'home') {
         updateDashboardStats();
+        // Sinkronkan tugas sertifikat saat siswa membuka dashboard, tanpa menahan navigasi.
+        if (sessionStorage.getItem('is_student') === 'true' &&
+            sessionStorage.getItem('is_teacher') !== 'true' &&
+            typeof window.ensureCertificateData === 'function') window.ensureCertificateData();
     }
 
     if (viewId === 'profil' && typeof renderProfile === 'function') renderProfile();
-    if (viewId === 'guru-tugas' && typeof window.renderGuruTugasList === 'function') window.renderGuruTugasList();
-    if (viewId === 'guru-absen' && typeof window.renderTeacherTable === 'function') window.renderTeacherTable();
+    if (viewId === 'guru-tugas' && typeof window.initTeacherTasks === 'function') window.initTeacherTasks();
+    if (viewId === 'tugas' && typeof window.ensureSubmissionsListener === 'function') window.ensureSubmissionsListener();
+    if (viewId === 'guru-absen' && typeof window.loadTeacherAttendance === 'function') window.loadTeacherAttendance();
 
     window.scrollTo(0, 0);
 }

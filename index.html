@@ -151,6 +151,19 @@
                 </div>
                 <i class="fa-solid fa-briefcase absolute -bottom-6 -right-4 text-8xl text-white/10 rotate-12"></i>
             </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mb-6" id="dashboard-learning-summary">
+                <div class="flex items-center justify-between gap-3 mb-4">
+                    <h3 class="font-bold text-slate-800"><i class="fa-solid fa-chart-line text-emerald-600 mr-2"></i>Progres Kelulusan</h3>
+                    <button onclick="navigate('profil')" class="text-xs font-semibold text-emerald-700 hover:underline">Lihat Persyaratan</button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="rounded-xl bg-emerald-50 p-3"><p class="text-xs text-slate-500">Waktu Aktif</p><p id="dash-learning-time" class="font-bold text-emerald-700">0 / 180 menit</p></div>
+                    <div class="rounded-xl bg-sky-50 p-3"><p class="text-xs text-slate-500">Arena Dicoba</p><p id="dash-arena-progress" class="font-bold text-sky-700">0 / 3</p></div>
+                    <div class="rounded-xl bg-violet-50 p-3"><p class="text-xs text-slate-500">Tugas Terkumpul</p><p id="dash-task-progress" class="font-bold text-violet-700">Belum diperiksa</p></div>
+                    <div class="rounded-xl bg-amber-50 p-3"><p class="text-xs text-slate-500">Status Sertifikat</p><p id="dash-certificate-state" class="font-bold text-amber-700">Belum diperiksa</p></div>
+                </div>
+                <p class="text-xs text-slate-500 mt-3">Riwayat streak tetap tersimpan. Syarat baru menggunakan 3 jam belajar aktif serta seluruh kegiatan wajib.</p>
+            </div>
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
                 <h3 class="font-bold text-slate-800 mb-4"><i class="fa-solid fa-trophy text-amber-500 mr-2"></i> Peringkat Teratas</h3>
                 <div id="leaderboard-list" class="space-y-3"></div>
@@ -292,15 +305,15 @@
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mb-5" id="learning-activity-dashboard">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
                     <div>
-                        <h3 class="font-bold text-slate-800"><i class="fa-solid fa-stopwatch text-emerald-600 mr-2"></i>Waktu Belajar Aktif</h3>
+                        <h3 class="font-bold text-slate-800"><i class="fa-solid fa-stopwatch text-emerald-600 mr-2"></i>Waktu Belajar Aktif (3 Jam)</h3>
                         <p class="text-xs text-slate-500 mt-1">Waktu dihitung saat belajar dan berinteraksi, bukan saat tab ditinggalkan.</p>
                     </div>
-                    <span id="learning-time-value" class="text-sm font-bold text-emerald-700">0 menit 00 detik / 60 menit</span>
+                    <span id="learning-time-value" class="text-sm font-bold text-emerald-700">0 menit 00 detik / 180 menit</span>
                 </div>
                 <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
                     <div id="learning-time-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
                 </div>
-                <p id="learning-days-value" class="text-xs text-slate-500 mt-3">0/2 hari (min. 5 menit/hari)</p>
+                <p id="learning-days-value" class="text-xs text-slate-500 mt-3">Riwayat hari belajar aktif tetap tersimpan</p>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 border-t border-slate-100 pt-4">
                     <div><p class="text-xs font-semibold text-slate-700">Shortcut Keyboard</p><span id="learning-activity-shortcut" class="text-xs text-slate-500">○ Belum dicoba</span></div>
                     <div><p class="text-xs font-semibold text-slate-700">Kuis Interaktif</p><span id="learning-activity-quiz" class="text-xs text-slate-500">○ Belum dicoba</span></div>
@@ -538,16 +551,16 @@
     <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-database-compat.js"></script>
     <script src="js/firebase-config.js"></script>
     <script src="js/data_materi.js"></script>
-    <script src="js/student_progress.js?v=20261130-activity1"></script>
-    <script src="js/learning_progress.js?v=20261130-activity1"></script>
-    <script src="js/main.js?v=20261130-perf1"></script>
+    <script src="js/student_progress.js?v=20261130-sync2"></script>
+    <script src="js/learning_progress.js?v=20261130-sync2"></script>
+    <script src="js/main.js?v=20261130-sync2"></script>
     <script src="js/auth.js"></script>
     <script src="js/attendance.js?v=20261130-perf1"></script>
     <script src="js/leaderboard.js"></script>
-    <script src="js/tasks.js?v=20261130-perf1"></script>
+    <script src="js/tasks.js?v=20261130-sync2"></script>
     <script src="js/quiz_game.js?v=20261130-activity1"></script>
     <script src="js/typing_game.js?v=20261130-activity1"></script>
-    <script src="js/dashboard_ext.js?v=20261130-activity1"></script>
+    <script src="js/dashboard_ext.js?v=20261130-sync2"></script>
     <script src="js/certificate.js"></script> 
 </body>
 </html>
