@@ -12,10 +12,14 @@ let currentViewingTaskId = null;
 let currentEditTaskId = null;
 let submissionsListenerStarted = false;
 let submissionsLoaded = false;
+let submissionsScope = '';
+let submissionsRef = null;
+let submissionsCallback = null;
 let tasksLoaded = false;
 let taskLoadError = '';
 let submissionLoadError = '';
 let submissionsTimeout = null;
+let taskRetryTimeout = null;
 const CERT_DATA_TIMEOUT_MS = 12000;
 let taskRenderScheduled = false;
 let submissionCountsByTask = Object.create(null);
@@ -93,6 +97,7 @@ function listenToFirebaseData() {
     }, CERT_DATA_TIMEOUT_MS);
     function onTasksValue(snap) {
         clearTimeout(taskTimeout);
+        clearTimeout(taskRetryTimeout);
         tasksLoaded = true;
         taskLoadError = '';
         allTasks = [];
@@ -112,28 +117,57 @@ function listenToFirebaseData() {
     }
     function onTasksError(error) {
         clearTimeout(taskTimeout);
+        clearTimeout(taskRetryTimeout);
         taskLoadError = 'Gagal membaca daftar tugas dari Firebase. Periksa izin akses atau koneksi.';
         console.error('❌ Error Firebase Tasks:', error);
-        updateCertificateSources();
+        forceRender();
     }
     db.ref('tasks').on('value', onTasksValue, onTasksError);
     window.retryMasterOfficeTaskData = function() {
-        if (tasksLoaded) return Promise.resolve();
+        if (tasksLoaded && !taskLoadError) return Promise.resolve();
         taskLoadError = '';
-        updateCertificateSources();
-        return db.ref('tasks').once('value').then(onTasksValue).catch(onTasksError);
+        forceRender();
+        clearTimeout(taskRetryTimeout);
+        let settled = false;
+        taskRetryTimeout = setTimeout(() => {
+            if (settled) return;
+            taskLoadError = 'Percobaan mengambil daftar tugas terlalu lama. Coba lagi.';
+            forceRender();
+        }, CERT_DATA_TIMEOUT_MS);
+        return db.ref('tasks').once('value')
+            .then(snap => { settled = true; onTasksValue(snap); })
+            .catch(error => { settled = true; onTasksError(error); });
     };
 
 }
 
-function handleSubmissionsSnapshot(snap) {
+function getSubmissionsScope() {
+    if (typeof sessionStorage !== 'undefined' &&
+        sessionStorage.getItem('is_student') === 'true' &&
+        sessionStorage.getItem('is_teacher') !== 'true') {
+        const studentName = localStorage.getItem('student_name');
+        const studentClass = localStorage.getItem('student_class');
+        if (!studentName || !studentClass) return '';
+        return `submissions/${studentClass}/${studentName}`;
+    }
+    return 'submissions';
+}
+
+function handleSubmissionsSnapshot(snap, scope = submissionsScope) {
+        if (scope !== submissionsScope) return;
         clearTimeout(submissionsTimeout);
         submissionLoadError = '';
-        allSubmissionsData = snap.val() || {};
+        if (scope === 'submissions') {
+            allSubmissionsData = snap.val() || {};
+        } else {
+            const studentName = localStorage.getItem('student_name');
+            const studentClass = localStorage.getItem('student_class');
+            allSubmissionsData = { [studentClass]: { [studentName]: snap.val() || {} } };
+        }
         submissionsLoaded = true;
         submissionCountsByTask = Object.create(null);
-        // Hitung satu kali saat data berubah, bukan setiap kartu tugas dirender.
-        Object.values(allSubmissionsData).forEach(classSubmissions => {
+        // Rekap keseluruhan hanya dibutuhkan guru; siswa membaca cabangnya sendiri.
+        if (scope === 'submissions') Object.values(allSubmissionsData).forEach(classSubmissions => {
             Object.values(classSubmissions || {}).forEach(studentSubmissions => {
                 Object.keys(studentSubmissions || {}).forEach(taskId => {
                     if (studentSubmissions[taskId]) {
@@ -145,45 +179,68 @@ function handleSubmissionsSnapshot(snap) {
         forceRender();
 }
 
-function handleSubmissionsError(error) {
+function handleSubmissionsError(error, scope = submissionsScope) {
+    if (scope !== submissionsScope) return;
     clearTimeout(submissionsTimeout);
     submissionLoadError = 'Gagal membaca pengumpulan tugas dari Firebase. Periksa izin akses atau koneksi.';
     console.error('Gagal memuat pengumpulan tugas:', error);
-    updateCertificateSources();
+    forceRender();
 }
 
-function watchSubmissionTimeout() {
+function watchSubmissionTimeout(force = false) {
     clearTimeout(submissionsTimeout);
     submissionsTimeout = setTimeout(() => {
-        if (!submissionsLoaded) {
+        if (force || !submissionsLoaded) {
             submissionLoadError = 'Data pengumpulan belum diterima. Periksa koneksi lalu coba lagi.';
-            updateCertificateSources();
+            forceRender();
         }
     }, CERT_DATA_TIMEOUT_MS);
 }
 
 window.ensureSubmissionsListener = function(retry = false) {
+    const scope = getSubmissionsScope();
+    if (!scope) return;
+    if (scope !== submissionsScope) {
+        if (submissionsRef && submissionsCallback && typeof submissionsRef.off === 'function') {
+            submissionsRef.off('value', submissionsCallback);
+        }
+        clearTimeout(submissionsTimeout);
+        submissionsScope = scope;
+        submissionsRef = null;
+        submissionsCallback = null;
+        submissionsListenerStarted = false;
+        submissionsLoaded = false;
+        submissionLoadError = '';
+        allSubmissionsData = {};
+        submissionCountsByTask = Object.create(null);
+        forceRender();
+    }
     if (submissionsLoaded && !submissionLoadError) return;
     if (submissionsListenerStarted) {
         if (!retry) return;
         submissionLoadError = '';
-        updateCertificateSources();
-        watchSubmissionTimeout();
-        db.ref('submissions').once('value').then(handleSubmissionsSnapshot).catch(handleSubmissionsError);
+        forceRender();
+        watchSubmissionTimeout(true);
+        db.ref(scope).once('value')
+            .then(snap => handleSubmissionsSnapshot(snap, scope))
+            .catch(error => handleSubmissionsError(error, scope));
         return;
     }
     submissionsListenerStarted = true;
     submissionLoadError = '';
-    updateCertificateSources();
+    forceRender();
     watchSubmissionTimeout();
     try {
-        db.ref('submissions').on('value', handleSubmissionsSnapshot, error => {
+        submissionsRef = db.ref(scope);
+        submissionsCallback = snap => handleSubmissionsSnapshot(snap, scope);
+        submissionsRef.on('value', submissionsCallback, error => {
+            if (scope !== submissionsScope) return;
             submissionsListenerStarted = false;
-            handleSubmissionsError(error);
+            handleSubmissionsError(error, scope);
         });
     } catch (error) {
         submissionsListenerStarted = false;
-        handleSubmissionsError(error);
+        handleSubmissionsError(error, scope);
     }
 };
 
@@ -275,17 +332,24 @@ function renderSiswaTugas() {
     const container = document.getElementById('siswa-tugas-list');
     if(!container) return;
 
-    if (!submissionsLoaded) {
-        container.innerHTML = '<div class="rounded-xl bg-white p-6 text-center text-sm text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Memuat status pengumpulan tugas...</div>';
+    if (!tasksLoaded) {
+        container.innerHTML = taskLoadError
+            ? `<div class="rounded-xl bg-rose-50 border border-rose-200 p-6 text-center text-sm text-rose-700">
+                <p class="mb-3">${taskLoadError}</p>
+                <button onclick="window.retryMasterOfficeTaskData()" class="rounded-lg bg-rose-600 text-white px-4 py-2 font-bold">Coba Lagi</button>
+               </div>`
+            : '<div class="rounded-xl bg-white p-6 text-center text-sm text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Memuat daftar tugas...</div>';
         return;
     }
     
     const studentName = localStorage.getItem("student_name");
     const studentClass = localStorage.getItem("student_class");
 
-    if(!studentName || !studentClass) return;
+    if (!studentName || !studentClass) {
+        container.innerHTML = '<p class="rounded-xl bg-amber-50 p-5 text-center text-amber-700">Lengkapi profil siswa untuk melihat tugas.</p>';
+        return;
+    }
 
-    container.innerHTML = '';
     if (allTasks.length === 0) {
         container.innerHTML = `<div class="text-center p-8 bg-white rounded-2xl border border-slate-200"><i class="fa-solid fa-folder-open text-4xl text-slate-300 mb-3"></i><p class="text-slate-500 font-bold">Belum ada tugas dari Guru.</p></div>`;
         return;
@@ -293,6 +357,21 @@ function renderSiswaTugas() {
 
     const mySubmissions = allSubmissionsData[studentClass]?.[studentName] || {};
     let cardsHTML = [];
+    if (taskLoadError) {
+        cardsHTML.push(`<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            <p class="mb-2">Daftar tugas terakhir tetap ditampilkan. ${taskLoadError}</p>
+            <button onclick="window.retryMasterOfficeTaskData()" class="font-bold underline">Perbarui Daftar Tugas</button>
+        </div>`);
+    }
+    // Deskripsi tugas tidak perlu menunggu seluruh riwayat pengumpulan.
+    if (submissionLoadError) {
+        cardsHTML.push(`<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            <p class="mb-2">${submissionLoadError} Daftar tugas tetap bisa dibaca. Status yang pernah dimuat mungkin sudah berubah.</p>
+            <button onclick="window.ensureSubmissionsListener(true)" class="font-bold underline">Coba Lagi Periksa Pengumpulan</button>
+        </div>`);
+    } else if (!submissionsLoaded) {
+        cardsHTML.push('<p class="rounded-xl bg-sky-50 border border-sky-100 p-3 text-xs text-sky-700"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Memeriksa status pengumpulan Anda di latar belakang. Daftar tugas sudah dapat dibaca.</p>');
+    }
 
     allTasks.forEach((t, index) => {
         try {
@@ -319,8 +398,9 @@ function renderSiswaTugas() {
             } else {
                 statusHtml = `
                     <div class="flex flex-wrap items-center justify-end gap-2">
+                        ${!submissionsLoaded ? '<span class="text-xs text-amber-700">Status pengumpulan belum terverifikasi</span>' : ''}
                         <button data-id="${taskId}" data-title="${title}" class="btn-kumpul-siswa bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md transition">
-                            <i class="fa-solid fa-paper-plane mr-1"></i> Kumpulkan Tugas
+                            <i class="fa-solid fa-paper-plane mr-1"></i> ${submissionsLoaded ? 'Kumpulkan Tugas' : 'Buka Pengumpulan'}
                         </button>
                     </div>
                 `;
@@ -455,22 +535,31 @@ window.openKumpulTugasModal = function(taskId, title, existingLink = '') {
     const studentName = localStorage.getItem("student_name");
     const studentClass = localStorage.getItem("student_class");
     
-    db.ref(`attendance/${todayStrTasks}/${studentClass}/${studentName}`).once('value').then(snap => {
+    db.ref(`attendance/${todayStrTasks}/${studentClass}/${studentName}`).once('value').then(async snap => {
         if (!snap.exists()) {
             alert("⚠️ ANDA BELUM ABSEN HARI INI!\n\nSilakan isi kehadiran di menu 'Absensi'.");
             if(typeof navigate === 'function') navigate('absen');
             return;
         }
+        let currentLink = existingLink;
+        if (!submissionsLoaded) {
+            // Pastikan tugas lama tidak tertimpa saat status pengumpulan sedang lambat.
+            const currentSubmission = await db.ref(`submissions/${studentClass}/${studentName}/${taskId}`).once('value');
+            currentLink = currentSubmission.val()?.link || '';
+        }
         currentSelectedTaskId = taskId;
         document.getElementById('kumpul-tugas-title').innerText = "Tugas: " + title;
-        document.getElementById('link-tugas').value = existingLink || "";
+        document.getElementById('link-tugas').value = currentLink;
         document.getElementById('file-tugas').value = "";
         
         const btnSubmit = document.getElementById('btn-submit-tugas');
-        if (existingLink) btnSubmit.innerHTML = 'Perbarui Tugas';
+        if (currentLink) btnSubmit.innerHTML = 'Perbarui Tugas';
         else btnSubmit.innerHTML = 'Kirim';
 
         document.getElementById('modal-kumpul-tugas').classList.remove('hidden');
+    }).catch(error => {
+        console.error('Tidak dapat memeriksa tugas siswa:', error);
+        alert('Data pengumpulan belum dapat diperiksa. Periksa koneksi lalu coba lagi.');
     });
 };
 
@@ -533,6 +622,11 @@ function saveSubmissionToFirebase(submissionUrl) {
         alert("✅ Tugas berhasil disimpan!"); 
         window.closeKumpulTugasModal();
         document.getElementById('btn-submit-tugas').disabled = false; 
+        document.getElementById('btn-submit-tugas').innerHTML = 'Kirim';
+    }).catch(error => {
+        console.error('Gagal menyimpan pengumpulan tugas:', error);
+        alert('Gagal menyimpan tugas. Periksa koneksi dan coba kembali. Data yang sudah ada tidak dihapus.');
+        document.getElementById('btn-submit-tugas').disabled = false;
         document.getElementById('btn-submit-tugas').innerHTML = 'Kirim';
     });
 }

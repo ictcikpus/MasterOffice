@@ -175,7 +175,11 @@ function navigate(viewId) {
 
     if (viewId === 'profil' && typeof renderProfile === 'function') renderProfile();
     if (viewId === 'guru-tugas' && typeof window.initTeacherTasks === 'function') window.initTeacherTasks();
-    if (viewId === 'tugas' && typeof window.ensureSubmissionsListener === 'function') window.ensureSubmissionsListener();
+    if (viewId === 'tugas') {
+        // Tampilkan daftar segera: status kiriman siswa diperiksa di belakang layar.
+        if (typeof renderSiswaTugas === 'function') renderSiswaTugas();
+        if (typeof window.ensureSubmissionsListener === 'function') window.ensureSubmissionsListener();
+    }
     if (viewId === 'guru-absen' && typeof window.loadTeacherAttendance === 'function') window.loadTeacherAttendance();
 
     window.scrollTo(0, 0);
