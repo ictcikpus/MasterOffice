@@ -14,6 +14,7 @@
         tugas_dibuat: 'Tugas dibuat',
         tugas_diperbarui: 'Tugas diperbarui',
         tugas_dihapus: 'Tugas dihapus',
+        tugas_dinilai: 'Tugas dinilai',
         sertifikat_diraih: 'Sertifikat diperoleh'
     };
 

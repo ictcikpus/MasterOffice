@@ -1,6 +1,6 @@
 // Versi ini wajib diganti setiap kali berkas aplikasi diperbarui saat deployment.
 // Service Worker baru menyiapkan semua berkas dahulu, baru menunggu titik aman.
-const RELEASE_TAG = '2026-12-01-logs-120m-1';
+const RELEASE_TAG = '2026-12-01-penilaian-tugas-1';
 const CACHE_PREFIX = 'masteroffice-shell-';
 const CACHE_NAME = CACHE_PREFIX + RELEASE_TAG;
 
@@ -18,6 +18,7 @@ const APP_FILES = [
     'js/attendance.js',
     'js/leaderboard.js',
     'js/tasks.js',
+    'js/task_grading.js',
     'js/quiz_game.js',
     'js/typing_game.js',
     'js/dashboard_ext.js',

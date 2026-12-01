@@ -87,6 +87,8 @@ function applyStudentUI() {
     if(mobName) mobName.innerText = name.split(' ')[0];
     
     if (typeof checkDailyStreak === 'function') checkDailyStreak();
+    // Daftar siswa untuk rekap guru; penulisan dilakukan di latar belakang.
+    if (window.TaskGrading) window.TaskGrading.registerStudent();
     updateDashboardStats(); // Panggil update statistik
     renderMateri();
     navigate('home');
@@ -146,6 +148,8 @@ function openStudentSwitcher() {
 function navigate(viewId) {
     if (typeof stopCamera === 'function') stopCamera();
     if (window.SystemLog && viewId !== 'guru-log') window.SystemLog.close();
+    if (window.TaskGrading && viewId !== 'guru-penilaian') window.TaskGrading.closeTeacher();
+    if (window.TaskGrading && viewId !== 'tugas') window.TaskGrading.closeStudent();
     document.body.classList.remove('hide-nav'); 
 
     document.querySelectorAll('.view').forEach(el => el.classList.add('hidden'));
@@ -180,9 +184,11 @@ function navigate(viewId) {
         // Tampilkan daftar segera: status kiriman siswa diperiksa di belakang layar.
         if (typeof renderSiswaTugas === 'function') renderSiswaTugas();
         if (typeof window.ensureSubmissionsListener === 'function') window.ensureSubmissionsListener();
+        if (window.TaskGrading) window.TaskGrading.openStudent();
     }
     if (viewId === 'guru-absen' && typeof window.loadTeacherAttendance === 'function') window.loadTeacherAttendance();
     if (viewId === 'guru-log' && window.SystemLog) window.SystemLog.open();
+    if (viewId === 'guru-penilaian' && window.TaskGrading) window.TaskGrading.openTeacher();
 
     window.scrollTo(0, 0);
 }

@@ -80,6 +80,11 @@ document.addEventListener("DOMContentLoaded", () => {
             const btn = e.target.closest('.btn-rekap-guru');
             window.openLihatPengumpulan(btn.dataset.id, btn.dataset.title);
         }
+        if (e.target.closest('.btn-nilai-guru')) {
+            const btn = e.target.closest('.btn-nilai-guru');
+            if (typeof navigate === 'function') navigate('guru-penilaian');
+            if (window.TaskGrading) window.TaskGrading.selectTask(btn.dataset.id);
+        }
         if (e.target.closest('.btn-kumpul-siswa')) {
             const btn = e.target.closest('.btn-kumpul-siswa');
             window.openKumpulTugasModal(btn.dataset.id, btn.dataset.title, btn.dataset.link || '');
@@ -107,6 +112,7 @@ function listenToFirebaseData() {
         allTasks.reverse(); 
         
         console.log(`✅ Berhasil menarik ${allTasks.length} Tugas dari Firebase.`);
+        if (window.TaskGrading) window.TaskGrading.onTasksChanged();
         
         try {
             const statTugas = document.getElementById('stat-tugas');
@@ -302,14 +308,15 @@ window.renderGuruTugasList = function() {
                         </div>
                         <p class="text-sm text-slate-500 mt-2">${desc}</p>
                     </div>
-                    <div class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                         <div class="text-sm font-bold text-emerald-600">
                             <i class="fa-solid fa-users mr-1"></i> ${submissionsLoaded ? `${submittedCount} Kumpul` : 'Memuat pengumpulan...'}
                         </div>
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-2">
                             <button data-id="${taskId}" class="btn-edit-guru bg-amber-100 text-amber-600 hover:bg-amber-500 hover:text-white p-2 rounded-lg transition" title="Edit"><i class="fa-solid fa-pen"></i></button>
                             <button data-id="${taskId}" class="btn-hapus-guru bg-rose-100 text-rose-600 hover:bg-rose-600 hover:text-white p-2 rounded-lg transition" title="Hapus"><i class="fa-solid fa-trash"></i></button>
                             <button data-id="${taskId}" data-title="${title}" class="btn-rekap-guru bg-sky-100 text-sky-600 hover:bg-sky-600 hover:text-white px-3 py-2 rounded-lg text-xs font-bold transition">Rekap <i class="fa-solid fa-arrow-right ml-1"></i></button>
+                            <button data-id="${taskId}" class="btn-nilai-guru bg-violet-100 text-violet-700 hover:bg-violet-600 hover:text-white px-3 py-2 rounded-lg text-xs font-bold transition"><i class="fa-solid fa-clipboard-check mr-1"></i>Nilai</button>
                         </div>
                     </div>
                 </div>
@@ -383,6 +390,7 @@ function renderSiswaTugas() {
             const desc = formatTaskDesc(t.desc);
             
             const isSubmitted = mySubmissions[taskId];
+            const reviewBadge = window.TaskGrading ? window.TaskGrading.renderStudentReview(taskId, isSubmitted) : '';
             let statusHtml = "";
 
             if (isSubmitted && typeof isSubmitted === 'object') {
@@ -417,6 +425,7 @@ function renderSiswaTugas() {
                     <!-- Teks deskripsi diubah menjadi text-left dan ukuran nyaman -->
                     <div class="text-slate-700 text-sm md:text-base leading-relaxed text-left mb-5 overflow-hidden">${desc}</div>
                     
+                    ${reviewBadge}
                     <div class="flex justify-end">${statusHtml}</div>
                 </div>
             `;
@@ -441,6 +450,9 @@ window.initTeacherTasks = function() {
         forceRender();
     }
 };
+
+// Penilaian mengambil daftar tugas yang sudah ditarik, tanpa query Firebase kedua.
+window.getMasterOfficeTasks = function() { return allTasks.slice(); };
 
 window.openBuatTugasModal = function() {
     currentEditTaskId = null;
