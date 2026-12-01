@@ -7,6 +7,10 @@ const todayStrAttendance = new Date().toISOString().split('T')[0];
 let videoStream = null; 
 let selfieTaken = false; 
 let isTeacherAttListenerAttached = false;
+let todayAttendanceSnapshot = null;
+let teacherAttendanceRequest = 0;
+let teacherAttendancePage = 1;
+const teacherAttendancePageSize = 40;
 
 document.addEventListener("DOMContentLoaded", () => {
     const isTeacher = sessionStorage.getItem('is_teacher') === 'true';
@@ -216,6 +220,8 @@ async function submitAttendance(studentName, studentClass) {
             timestamp: firebase.database.ServerValue.TIMESTAMP
         });
 
+        if (window.SystemLog) window.SystemLog.record('absensi_tercatat', 'Kehadiran berhasil disimpan');
+
         stopCamera(); 
         alert(`✅ Absensi Berhasil!\n\nNama: ${studentName}\nKelas: ${studentClass}\nJam: ${timeStr}`);
         initStudentAttendance();
@@ -235,95 +241,168 @@ window.initTeacherAttendance = function() {
     if (isTeacherAttListenerAttached) return;
     isTeacherAttListenerAttached = true;
 
-    db.ref('attendance').on('value', (snapshot) => {
-        allAttendanceData = [];
-        let todayCount = 0; 
-        
-        snapshot.forEach((dateNode) => {
-            const date = dateNode.key;
-            dateNode.forEach((classNode) => {
-                const className = classNode.key;
-                classNode.forEach((studentNode) => {
-                    allAttendanceData.push({
-                        id: `${date}/${className}/${studentNode.key}`, 
-                        ...studentNode.val()
-                    });
-                    
-                    if (date === todayStrAttendance) {
-                        todayCount++;
-                    }
-                });
-            });
+    // Dashboard hanya perlu absensi HARI INI; jangan unduh seluruh riwayat saat login.
+    db.ref('attendance/' + todayStrAttendance).on('value', (snapshot) => {
+        todayAttendanceSnapshot = snapshot;
+        let todayCount = 0;
+        snapshot.forEach(classNode => {
+            classNode.forEach(() => { todayCount++; });
         });
-        
-        allAttendanceData.sort((a, b) => b.timestamp - a.timestamp);
-        
         const statHadir = document.getElementById('stat-hadir');
-        if (statHadir) {
-            statHadir.innerText = todayCount;
-        }
+        if (statHadir) statHadir.innerText = todayCount;
 
-        if (document.getElementById('teacher-attendance-list')) {
+        const view = document.getElementById('view-guru-absen');
+        const dateInput = document.getElementById('filter-date');
+        if (view && !view.classList.contains('hidden') && dateInput?.value === todayStrAttendance) {
+            allAttendanceData = getAttendanceForDate(snapshot, todayStrAttendance);
+            teacherAttendancePage = 1;
             window.renderTeacherTable();
         }
-    });
+    }, error => console.error('Gagal memuat absensi hari ini:', error));
 };
 
-window.renderTeacherTable = function() {
+function getAttendanceForDate(dateSnapshot, date) {
+    const records = [];
+    dateSnapshot.forEach(classNode => {
+        classNode.forEach(studentNode => {
+            const entry = studentNode.val() || {};
+            records.push({
+                ...entry,
+                id: `${date}/${classNode.key}/${studentNode.key}`,
+                name: entry.name || studentNode.key,
+                class: entry.class || classNode.key,
+                date: entry.date || date
+            });
+        });
+    });
+    return records.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+}
+
+// Dipanggil hanya saat menu absensi guru dibuka atau tanggal diubah.
+window.loadTeacherAttendance = async function() {
+    const view = document.getElementById('view-guru-absen');
+    const dateInput = document.getElementById('filter-date');
+    const list = document.getElementById('teacher-attendance-list');
+    if (!view || view.classList.contains('hidden') || !dateInput || !list) return;
+
+    // Tampilkan hari ini dahulu. Mengosongkan tanggal tetap membuka seluruh riwayat.
+    if (!dateInput.dataset.initialized) {
+        dateInput.value = todayStrAttendance;
+        dateInput.dataset.initialized = 'true';
+    }
+    const selectedDate = dateInput.value;
+    const request = ++teacherAttendanceRequest;
+    teacherAttendancePage = 1;
+
+    if (selectedDate === todayStrAttendance && todayAttendanceSnapshot) {
+        allAttendanceData = getAttendanceForDate(todayAttendanceSnapshot, selectedDate);
+        window.renderTeacherTable();
+        return;
+    }
+
+    list.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-slate-500">Memuat data absensi...</td></tr>';
+    try {
+        const snapshot = await db.ref(selectedDate ? `attendance/${selectedDate}` : 'attendance').once('value');
+        if (request !== teacherAttendanceRequest) return;
+        if (selectedDate) {
+            allAttendanceData = getAttendanceForDate(snapshot, selectedDate);
+        } else {
+            const records = [];
+            snapshot.forEach(dateNode => {
+                records.push(...getAttendanceForDate(dateNode, dateNode.key));
+            });
+            allAttendanceData = records.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        }
+        window.renderTeacherTable();
+    } catch (error) {
+        if (request !== teacherAttendanceRequest) return;
+        console.error('Gagal memuat rekap absensi:', error);
+        list.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-rose-600">Gagal memuat data. Coba pilih tanggal lagi.</td></tr>';
+    }
+};
+
+function getFilteredAttendanceData() {
+    const filterClass = document.getElementById('filter-class')?.value || 'all';
+    const filterDate = document.getElementById('filter-date')?.value || '';
+    return allAttendanceData.filter(item =>
+        (filterClass === 'all' || item.class === filterClass) &&
+        (!filterDate || item.date === filterDate)
+    );
+}
+
+window.changeTeacherAttendancePage = function(direction) {
+    teacherAttendancePage = Math.max(1, teacherAttendancePage + direction);
+    window.renderTeacherTable(false);
+};
+
+window.renderTeacherTable = function(resetPage = true) {
     const listElement = document.getElementById("teacher-attendance-list");
     if (!listElement) return;
 
-    const filterClass = document.getElementById('filter-class').value;
-    const filterDate = document.getElementById('filter-date').value;
-    
-    let filteredData = allAttendanceData;
-    if (filterClass !== "all") filteredData = filteredData.filter(item => item.class === filterClass);
-    if (filterDate) filteredData = filteredData.filter(item => item.date === filterDate);
+    const filteredData = getFilteredAttendanceData();
+    const totalPages = Math.max(1, Math.ceil(filteredData.length / teacherAttendancePageSize));
+    if (resetPage) teacherAttendancePage = 1;
+    teacherAttendancePage = Math.min(teacherAttendancePage, totalPages);
+    const offset = (teacherAttendancePage - 1) * teacherAttendancePageSize;
+    const pageData = filteredData.slice(offset, offset + teacherAttendancePageSize);
 
-    listElement.innerHTML = "";
+    const range = document.getElementById('attendance-page-info');
+    if (range) range.textContent = `${filteredData.length ? offset + 1 : 0}–${Math.min(offset + teacherAttendancePageSize, filteredData.length)} dari ${filteredData.length} data`;
+    const previous = document.getElementById('attendance-page-prev');
+    const next = document.getElementById('attendance-page-next');
+    if (previous) previous.disabled = teacherAttendancePage <= 1;
+    if (next) next.disabled = teacherAttendancePage >= totalPages;
 
     if (filteredData.length === 0) {
         listElement.innerHTML = `<tr><td colspan="6" class="text-center p-6 text-slate-500">Tidak ada data absensi untuk filter ini.</td></tr>`;
         return;
     }
 
-    filteredData.forEach((data, index) => {
-        listElement.innerHTML += `
+    // Bangun satu string HTML agar browser tidak menggambar ulang untuk tiap baris.
+    const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char]));
+    listElement.innerHTML = pageData.map((data, index) => `
             <tr class="hover:bg-slate-50 border-b border-slate-100 transition-colors">
-                <td class="p-3 text-center text-slate-400 text-xs">${index + 1}</td>
-                <td class="p-3 font-medium text-slate-700">${data.name}</td>
-                <td class="p-3 text-emerald-600 font-bold">${data.class}</td>
-                <td class="p-3 text-slate-500 text-xs">${data.day}, ${data.date}</td>
-                <td class="p-3 text-slate-500">${data.time}</td>
+                <td class="p-3 text-center text-slate-400 text-xs">${offset + index + 1}</td>
+                <td class="p-3 font-medium text-slate-700">${escape(data.name)}</td>
+                <td class="p-3 text-emerald-600 font-bold">${escape(data.class)}</td>
+                <td class="p-3 text-slate-500 text-xs">${escape(data.day)}, ${escape(data.date)}</td>
+                <td class="p-3 text-slate-500">${escape(data.time)}</td>
                 <td class="p-3 text-center">
-                    <button onclick="deleteAttendance('${data.id}')" class="bg-rose-100 text-rose-600 hover:bg-rose-600 hover:text-white px-3 py-1.5 rounded-lg transition text-xs font-bold" title="Hapus Data">
+                    <button data-attendance-id="${escape(data.id)}" onclick="deleteAttendance(this.dataset.attendanceId)" class="bg-rose-100 text-rose-600 hover:bg-rose-600 hover:text-white px-3 py-1.5 rounded-lg transition text-xs font-bold" title="Hapus Data">
                         <i class="fa-solid fa-trash"></i>
                     </button>
                 </td>
             </tr>
-        `;
-    });
+        `).join('');
 };
 
 window.deleteAttendance = function(idPath) {
     if (confirm("⚠️ Yakin ingin menghapus data absensi siswa ini?\n\nJika dihapus, siswa tersebut akan bisa absen kembali dari perangkatnya hari ini.")) {
         db.ref('attendance/' + idPath).remove()
-            .then(() => alert("✅ Data berhasil dihapus."))
+            .then(() => {
+                alert("✅ Data berhasil dihapus.");
+                window.loadTeacherAttendance();
+            })
             .catch(err => alert("❌ Gagal menghapus: " + err.message));
     }
 };
 
 window.exportToExcel = function() {
-    const table = document.getElementById("teacher-attendance-table");
-    if (table.rows.length <= 1) return alert("Tidak ada data untuk diexport.");
-    const wb = XLSX.utils.table_to_book(table, { sheet: "Absensi" });
+    const data = getFilteredAttendanceData();
+    if (!data.length) return alert("Tidak ada data untuk diexport.");
+    // Ekspor seluruh hasil filter, termasuk halaman yang tidak sedang ditampilkan.
+    const rows = [['No', 'Nama', 'Kelas', 'Hari', 'Tanggal', 'Jam']];
+    data.forEach((item, index) => rows.push([index + 1, item.name, item.class, item.day, item.date, item.time]));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Absensi');
     XLSX.writeFile(wb, `Rekap_Absensi_${todayStrAttendance}.xlsx`);
 };
 
 // PDF EXPORT DENGAN SORT A-Z, LOGO, DAN QR CODE VERIFIKASI
 window.exportToPDF = async function() {
-    const table = document.getElementById("teacher-attendance-table");
-    if (table.rows.length <= 1) return alert("Tidak ada data untuk diexport.");
+    if (!getFilteredAttendanceData().length) return alert("Tidak ada data untuk diexport.");
 
     const btnExport = document.querySelector('button[onclick="exportToPDF()"]');
     const originalText = btnExport.innerHTML;
@@ -341,11 +420,7 @@ window.exportToPDF = async function() {
         infoText += ` | Tanggal: ${dateObj.toLocaleDateString('id-ID', options)}`;
     }
 
-    let filteredData = allAttendanceData;
-    if (filterClass !== "all") filteredData = filteredData.filter(item => item.class === filterClass);
-    if (filterDate) filteredData = filteredData.filter(item => item.date === filterDate);
-    
-    filteredData.sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }));
+    const filteredData = getFilteredAttendanceData().sort((a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' }));
 
     let tableHTML = `
         <table style="width: 100%; border-collapse: collapse; font-size: 10px; font-family: Arial, sans-serif;">

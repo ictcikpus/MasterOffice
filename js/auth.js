@@ -19,6 +19,7 @@ function loginGuru() {
         // 🔥 SIMPAN SESI GURU & HAPUS SESI SISWA
         sessionStorage.setItem('is_teacher', 'true');
         sessionStorage.removeItem('is_student');
+        if (window.SystemLog) window.SystemLog.record('guru_masuk', 'Guru berhasil masuk');
         
         // Sembunyikan modal
         document.getElementById('login-modal').classList.add('hidden');

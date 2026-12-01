@@ -228,7 +228,7 @@ window.getCertificateStatus = function() {
     const legacyEligible = ready && allTasksDone && materiDone &&
         (parseInt(localStorage.getItem('login_streak')) || 0) >= 3;
     const newEligible = ready && allTasksDone && materiDone &&
-        learning.activeSeconds >= 3 * 60 * 60 && learning.activitiesComplete;
+        learning.activeSeconds >= 120 * 60 && learning.activitiesComplete;
 
     // Rekam hak sertifikat satu kali agar tidak terkunci oleh perubahan aturan/tugas berikutnya.
     let award = null;
@@ -243,9 +243,10 @@ window.getCertificateStatus = function() {
         award = {
             name, className: cls,
             awardedAt: new Date().toISOString(),
-            rule: legacyEligible ? 'legacy-streak-3' : 'active-3-hours'
+            rule: legacyEligible ? 'legacy-streak-3' : 'active-120-minutes'
         };
         localStorage.setItem('certificate_award_v1', JSON.stringify(award));
+        if (window.SystemLog) window.SystemLog.record('sertifikat_diraih', 'Persyaratan sertifikat terpenuhi');
         certificateAwardBeingSaved = true;
         try {
             if (window.StudentProgress) window.StudentProgress.saveCurrent();
@@ -292,7 +293,7 @@ function checkCertificateEligibility() {
     if (status.eligible) {
         const completionMessage = status.award?.rule === 'legacy-streak-3' || status.legacyEligible
             ? 'Hak sertifikat dari ketentuan 3 hari sebelumnya tetap berlaku. Sertifikat Anda siap dicetak!'
-            : 'Seluruh materi, tugas, arena latihan, dan 3 jam belajar aktif sudah terpenuhi. Sertifikat Anda siap dicetak!';
+            : 'Seluruh materi, tugas, arena latihan, dan 120 menit belajar aktif sudah terpenuhi. Sertifikat Anda siap dicetak!';
         const safeName = String(name).replace(/[&<>"']/g, char => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[char]));
@@ -313,7 +314,7 @@ function checkCertificateEligibility() {
         let reasons = [];
         if (!materiDone) reasons.push(`Baca ${materiTotal - materiCompleted} modul materi lagi (${materiCompleted}/${materiTotal})`);
         if (!allTasksDone) reasons.push(tasksTotal === 0 ? 'Menunggu tugas praktik dari guru' : `Selesaikan ${tasksTotal - tasksCompleted} tugas yang belum dikumpulkan`);
-        if (!learning.timeComplete) reasons.push(`Capai 3 jam waktu belajar aktif (${Math.floor(learning.activeSeconds / 60)}/180 menit)`);
+        if (!learning.timeComplete) reasons.push(`Capai 120 menit waktu belajar aktif (${Math.floor(learning.activeSeconds / 60)}/120 menit)`);
         if (!learning.flags.shortcut) reasons.push('Coba dan jawab minimal satu tantangan Shortcut Keyboard dengan benar');
         if (!learning.flags.quiz) reasons.push('Jawab minimal satu soal Kuis Interaktif');
         if (!learning.flags.typing) reasons.push('Coba Latihan Mengetik minimal 10 karakter');

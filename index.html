@@ -95,6 +95,7 @@
             <button onclick="navigate('guru-dashboard')" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all text-amber-600 bg-amber-50"><i class="fa-solid fa-chart-pie w-5 text-center"></i> Dashboard Guru</button>
             <button onclick="navigate('guru-tugas')" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-list-check w-5 text-center"></i> Kelola Tugas</button>
             <button onclick="navigate('guru-absen')" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-users-viewfinder w-5 text-center"></i> Rekap Absensi</button>
+            <button onclick="navigate('guru-log')" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all text-slate-500 hover:bg-slate-50"><i class="fa-solid fa-clock-rotate-left w-5 text-center"></i> Log Sistem</button>
         </nav>
 
         <div class="p-4 border-t border-slate-100 space-y-2">
@@ -157,12 +158,12 @@
                     <button onclick="navigate('profil')" class="text-xs font-semibold text-emerald-700 hover:underline">Lihat Persyaratan</button>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div class="rounded-xl bg-emerald-50 p-3"><p class="text-xs text-slate-500">Waktu Aktif</p><p id="dash-learning-time" class="font-bold text-emerald-700">0 / 180 menit</p></div>
+                    <div class="rounded-xl bg-emerald-50 p-3"><p class="text-xs text-slate-500">Waktu Aktif</p><p id="dash-learning-time" class="font-bold text-emerald-700">0 / 120 menit</p></div>
                     <div class="rounded-xl bg-sky-50 p-3"><p class="text-xs text-slate-500">Arena Dicoba</p><p id="dash-arena-progress" class="font-bold text-sky-700">0 / 3</p></div>
                     <div class="rounded-xl bg-violet-50 p-3"><p class="text-xs text-slate-500">Tugas Terkumpul</p><p id="dash-task-progress" class="font-bold text-violet-700">Belum diperiksa</p></div>
                     <div class="rounded-xl bg-amber-50 p-3"><p class="text-xs text-slate-500">Status Sertifikat</p><p id="dash-certificate-state" class="font-bold text-amber-700">Belum diperiksa</p></div>
                 </div>
-                <p class="text-xs text-slate-500 mt-3">Riwayat streak tetap tersimpan. Syarat baru menggunakan 3 jam belajar aktif serta seluruh kegiatan wajib.</p>
+                <p class="text-xs text-slate-500 mt-3">Riwayat streak dan sertifikat lama tetap tersimpan. Syarat baru menggunakan 120 menit belajar aktif serta seluruh kegiatan wajib.</p>
             </div>
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
                 <h3 class="font-bold text-slate-800 mb-4"><i class="fa-solid fa-trophy text-amber-500 mr-2"></i> Peringkat Teratas</h3>
@@ -305,10 +306,10 @@
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mb-5" id="learning-activity-dashboard">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
                     <div>
-                        <h3 class="font-bold text-slate-800"><i class="fa-solid fa-stopwatch text-emerald-600 mr-2"></i>Waktu Belajar Aktif (3 Jam)</h3>
+                        <h3 class="font-bold text-slate-800"><i class="fa-solid fa-stopwatch text-emerald-600 mr-2"></i>Waktu Belajar Aktif (120 Menit)</h3>
                         <p class="text-xs text-slate-500 mt-1">Waktu dihitung saat belajar dan berinteraksi, bukan saat tab ditinggalkan.</p>
                     </div>
-                    <span id="learning-time-value" class="text-sm font-bold text-emerald-700">0 menit 00 detik / 180 menit</span>
+                    <span id="learning-time-value" class="text-sm font-bold text-emerald-700">0 menit 00 detik / 120 menit</span>
                 </div>
                 <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
                     <div id="learning-time-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
@@ -418,6 +419,39 @@
                 </div>
             </div>
         </div>
+
+        <!-- VIEW GURU: LOG SISTEM (HANYA 100 AKTIVITAS TERBARU) -->
+        <div id="view-guru-log" class="view hidden">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm">
+                <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800"><i class="fa-solid fa-clock-rotate-left text-amber-500 mr-2"></i>Log Sistem</h2>
+                        <p class="text-sm text-slate-500 mt-1">Riwayat aktivitas terbaru siswa dan guru. Maksimal 100 data, otomatis membuang log tertua.</p>
+                    </div>
+                    <button onclick="window.SystemLog.refresh()" class="px-4 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-sm font-semibold"><i class="fa-solid fa-rotate mr-1"></i>Muat Ulang</button>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-3 my-5">
+                    <select id="system-log-filter" onchange="window.SystemLog.render()" class="w-full sm:w-64 p-2.5 rounded-lg border border-slate-200 bg-white text-sm" aria-label="Filter jenis log">
+                        <option value="all">Semua aktivitas</option>
+                        <option value="guru_masuk">Login guru</option>
+                        <option value="modul_selesai">Modul selesai</option>
+                        <option value="aktivitas_arena">Arena latihan</option>
+                        <option value="tugas_dikumpulkan">Tugas dikumpulkan</option>
+                        <option value="absensi_tercatat">Absensi siswa</option>
+                        <option value="sertifikat_diraih">Sertifikat diperoleh</option>
+                        <option value="tugas_dibuat">Tugas dibuat</option>
+                        <option value="tugas_diperbarui">Tugas diperbarui</option>
+                        <option value="tugas_dihapus">Tugas dihapus</option>
+                    </select>
+                    <input id="system-log-search" oninput="window.SystemLog.render()" type="search" placeholder="Cari siswa, kelas, atau aktivitas…" aria-label="Cari log sistem" class="w-full flex-1 p-2.5 rounded-lg border border-slate-200 text-sm">
+                </div>
+                <p id="system-log-status" role="status" class="text-xs text-slate-500 mb-3">Buka menu ini untuk memuat log.</p>
+                <div id="system-log-list" class="rounded-xl border border-slate-100 divide-y divide-slate-50 max-h-[60vh] overflow-y-auto">
+                    <p class="text-sm text-slate-500 p-8 text-center">Memuat aktivitas…</p>
+                </div>
+                <p class="text-xs text-slate-400 mt-4">Log sistem tidak memengaruhi progres belajar, absensi, tugas, skor, maupun hak sertifikat yang sudah diperoleh siswa.</p>
+            </div>
+        </div>
     </main>
 
     <!-- 6. BOTTOM NAV (MOBILE) -->
@@ -446,6 +480,7 @@
         <button onclick="navigate('guru-dashboard')" class="bottom-nav-item flex flex-col items-center justify-center w-full h-full text-amber-600"><i class="fa-solid fa-chart-pie text-lg mb-1"></i><span class="text-[10px] font-semibold">Dashboard</span></button>
         <button onclick="navigate('guru-tugas')" class="bottom-nav-item flex flex-col items-center justify-center w-full h-full text-slate-400 hover:text-slate-600 transition"><i class="fa-solid fa-list-check text-lg mb-1"></i><span class="text-[10px] font-semibold">Tugas</span></button>
         <button onclick="navigate('guru-absen')" class="bottom-nav-item flex flex-col items-center justify-center w-full h-full text-slate-400 hover:text-slate-600 transition"><i class="fa-solid fa-users-viewfinder text-lg mb-1"></i><span class="text-[10px] font-semibold">Absensi</span></button>
+        <button onclick="navigate('guru-log')" class="bottom-nav-item flex flex-col items-center justify-center w-full h-full text-slate-400 hover:text-slate-600 transition"><i class="fa-solid fa-clock-rotate-left text-lg mb-1"></i><span class="text-[10px] font-semibold">Log</span></button>
     </nav>
 
     <!-- 7. MODAL-MODAL -->
@@ -552,15 +587,17 @@
     <script src="js/firebase-config.js"></script>
     <script src="js/data_materi.js"></script>
     <script src="js/student_progress.js?v=20261130-sync2"></script>
-    <script src="js/learning_progress.js?v=20261130-sync2"></script>
-    <script src="js/main.js?v=20261201-tugas-cepat1"></script>
-    <script src="js/auth.js"></script>
-    <script src="js/attendance.js?v=20261130-perf1"></script>
+    <script src="js/system_logs.js?v=20261201-logs1"></script>
+    <script src="js/learning_progress.js?v=20261201-120m1"></script>
+    <script src="js/main.js?v=20261201-logs120m1"></script>
+    <script src="js/auth.js?v=20261201-logs1"></script>
+    <script src="js/attendance.js?v=20261201-logs1"></script>
     <script src="js/leaderboard.js"></script>
-    <script src="js/tasks.js?v=20261201-tugas-cepat1"></script>
+    <script src="js/tasks.js?v=20261201-logs1"></script>
     <script src="js/quiz_game.js?v=20261130-activity1"></script>
     <script src="js/typing_game.js?v=20261130-activity1"></script>
-    <script src="js/dashboard_ext.js?v=20261130-sync2"></script>
+    <script src="js/dashboard_ext.js?v=20261201-120m1"></script>
     <script src="js/certificate.js"></script> 
+    <script src="js/app_updates.js?v=20261201-auto1"></script>
 </body>
 </html>

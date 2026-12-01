@@ -466,7 +466,10 @@ window.editTugas = function(id) {
 
 window.hapusTugas = function(id) {
     if(confirm("⚠️ Yakin ingin menghapus tugas ini?")) {
-        db.ref('tasks/' + id).remove().then(() => alert("✅ Tugas dihapus."));
+        db.ref('tasks/' + id).remove().then(() => {
+            if (window.SystemLog) window.SystemLog.record('tugas_dihapus', `ID tugas: ${id}`);
+            alert("✅ Tugas dihapus.");
+        });
     }
 };
 
@@ -485,12 +488,14 @@ window.simpanTugas = function() {
 
     if (currentEditTaskId) {
         db.ref('tasks/' + currentEditTaskId).update(taskData).then(() => {
+            if (window.SystemLog) window.SystemLog.record('tugas_diperbarui', title);
             alert("✅ Tugas diperbarui!");
             window.closeBuatTugasModal();
             btn.disabled = false; btn.innerHTML = originalText;
         });
     } else {
         db.ref('tasks').push(taskData).then(() => { 
+            if (window.SystemLog) window.SystemLog.record('tugas_dibuat', title);
             alert("✅ Tugas dibuat!");
             window.closeBuatTugasModal();
             if (typeof navigate === 'function') navigate('guru-tugas');
@@ -619,6 +624,7 @@ function saveSubmissionToFirebase(submissionUrl) {
         link: submissionUrl, 
         timestamp: firebase.database.ServerValue.TIMESTAMP 
     }).then(() => {
+        if (window.SystemLog) window.SystemLog.record('tugas_dikumpulkan', `ID tugas: ${currentSelectedTaskId}`);
         alert("✅ Tugas berhasil disimpan!"); 
         window.closeKumpulTugasModal();
         document.getElementById('btn-submit-tugas').disabled = false; 

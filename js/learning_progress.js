@@ -3,7 +3,7 @@
 (function () {
     'use strict';
 
-    const TARGET_SECONDS = 3 * 60 * 60;
+    const TARGET_SECONDS = 120 * 60;
     const MIN_SECONDS_PER_DAY = 5 * 60;
     const IDLE_LIMIT_MS = 60 * 1000;
     const SAVE_INTERVAL_MS = 15 * 1000;
@@ -78,7 +78,7 @@
         if (timeValue) {
             const minutes = Math.floor(status.activeSeconds / 60);
             const seconds = Math.floor(status.activeSeconds % 60);
-            timeValue.textContent = `${minutes} menit ${String(seconds).padStart(2, '0')} detik / 180 menit`;
+            timeValue.textContent = `${minutes} menit ${String(seconds).padStart(2, '0')} detik / 120 menit`;
         }
         if (timeBar) timeBar.style.width = `${Math.min(100, (status.activeSeconds / TARGET_SECONDS) * 100)}%`;
         if (dayValue) dayValue.textContent = `Riwayat: ${status.activeDays} hari belajar aktif (tersimpan)`;
@@ -152,6 +152,7 @@
         flags[name] = true;
         localStorage.setItem('learning_activity_flags', JSON.stringify(flags));
         persist();
+        if (window.SystemLog) window.SystemLog.record('aktivitas_arena', `Mencoba ${name}`);
         refreshProfile();
     }
 

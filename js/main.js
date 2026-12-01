@@ -34,7 +34,7 @@ function updateDashboardStats() {
     const learning = window.LearningProgress?.getStatus();
     const timeEl = document.getElementById('dash-learning-time');
     const arenaEl = document.getElementById('dash-arena-progress');
-    if (timeEl && learning) timeEl.textContent = `${Math.floor(learning.activeSeconds / 60)} / 180 menit`;
+    if (timeEl && learning) timeEl.textContent = `${Math.floor(learning.activeSeconds / 60)} / 120 menit`;
     if (arenaEl && learning) arenaEl.textContent = `${Object.values(learning.flags).filter(Boolean).length} / 3`;
 
     const certStatus = typeof window.getCertificateStatus === 'function' ? window.getCertificateStatus() : null;
@@ -145,6 +145,7 @@ function openStudentSwitcher() {
 // --- FUNGSI NAVIGASI ---
 function navigate(viewId) {
     if (typeof stopCamera === 'function') stopCamera();
+    if (window.SystemLog && viewId !== 'guru-log') window.SystemLog.close();
     document.body.classList.remove('hide-nav'); 
 
     document.querySelectorAll('.view').forEach(el => el.classList.add('hidden'));
@@ -181,6 +182,7 @@ function navigate(viewId) {
         if (typeof window.ensureSubmissionsListener === 'function') window.ensureSubmissionsListener();
     }
     if (viewId === 'guru-absen' && typeof window.loadTeacherAttendance === 'function') window.loadTeacherAttendance();
+    if (viewId === 'guru-log' && window.SystemLog) window.SystemLog.open();
 
     window.scrollTo(0, 0);
 }
@@ -277,6 +279,7 @@ function loadSlide() {
             completedMateri.push(currentMateriId);
             localStorage.setItem("completed_materi", JSON.stringify(completedMateri));
             window.StudentProgress.saveCurrent();
+            if (window.SystemLog) window.SystemLog.record('modul_selesai', `Modul ${currentMateriId}`);
             updateDashboardStats(); // Langsung update statistik di belakang layar
         }
     }
@@ -311,6 +314,7 @@ function changeSlide(direction) {
             completedMateri.push(currentMateriId);
             localStorage.setItem("completed_materi", JSON.stringify(completedMateri));
             window.StudentProgress.saveCurrent();
+            if (window.SystemLog) window.SystemLog.record('modul_selesai', `Modul ${currentMateriId}`);
         }
         updateDashboardStats();
         
