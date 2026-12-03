@@ -1,6 +1,6 @@
 // Versi ini wajib diganti setiap kali berkas aplikasi diperbarui saat deployment.
 // Service Worker baru menyiapkan semua berkas dahulu, baru menunggu titik aman.
-const RELEASE_TAG = '2026-12-01-autoupdate-file-hotfix-1';
+const RELEASE_TAG = '2026-12-03-certificate-ios-1';
 const CACHE_PREFIX = 'masteroffice-shell-';
 const CACHE_NAME = CACHE_PREFIX + RELEASE_TAG;
 

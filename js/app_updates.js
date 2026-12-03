@@ -12,7 +12,7 @@
     const MODAL_IDS = [
         'role-selection-modal', 'profile-modal', 'login-modal',
         'modal-buat-tugas', 'modal-lihat-pengumpulan', 'modal-kumpul-tugas',
-        'grading-modal'
+        'grading-modal', 'mo-certificate-modal'
     ];
 
     let lastInteractionAt = Date.now();
